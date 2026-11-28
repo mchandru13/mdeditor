@@ -66,8 +66,13 @@ await page.addInitScript((text) => {
 await page.goto(URL, { waitUntil: 'domcontentloaded' });
 await page.getByRole('button', { name: 'From clipboard', exact: true }).click();
 
-// ---- split mode (initial): editor + preview ---------------------------------
+// ---- split mode: editor + preview ------------------------------------------
+// The mode is set explicitly rather than assumed: the app's first-run default is
+// Read Mode, so a check that relied on starting in Split broke as soon as that
+// default changed. A saved session would decide it too.
+await page.keyboard.press('Control+3');
 await page.waitForSelector('.markdown-body h1', { timeout: 15000 });
+await page.waitForSelector('.cm-content', { timeout: 15000 });
 
 const h1 = await page.locator('.markdown-body h1').first().innerText();
 check('heading renders', h1.includes('Rendering check'), h1);
