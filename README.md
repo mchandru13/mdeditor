@@ -13,6 +13,7 @@ Every published build is a GitHub Release:
 
 | Release | Installer | Notes |
 |---|---|---|
+| [v1.1.4](https://github.com/mchandru13/mdeditor/releases/tag/v1.1.4) | `Markdown Editor_1.1.4_x64-setup.exe` | A4/A3/Letter reading page with margins; the table of contents no longer drags the workspace off the top of the window |
 | [v1.1.3](https://github.com/mchandru13/mdeditor/releases/tag/v1.1.3) | `Markdown Editor_1.1.3_x64-setup.exe` | Reliability: File → New no longer duplicates documents, Replace works in Split Mode, search Enter cannot delete text, deleted files are marked missing, Export writes the current revision |
 | [v1.1.2](https://github.com/mchandru13/mdeditor/releases/tag/v1.1.2) | `Markdown Editor_1.1.2_x64-setup.exe` | Read/Split zoom (Ctrl++ / Ctrl+- / Ctrl+0), printing from Split Mode no longer includes the source editor, correct outline highlight while scrolling |
 | [v1.1.1](https://github.com/mchandru13/mdeditor/releases/tag/v1.1.1) | `Markdown Editor_1.1.1_x64-setup.exe` | Per-user install, no admin prompt; names Export PDF in the File menu and persists the sync-scroll toggle |
@@ -87,7 +88,7 @@ Two GitHub Actions workflows live in `.github/workflows/`:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 400 tests, production build, and `check:ui` in Edge — plus `cargo test` in a second job |
+| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 437 tests, production build, and `check:ui` in Edge — plus `cargo test` in a second job |
 | `Release` | a `v*` tag, or manual dispatch | builds the NSIS and MSI installers; on a tag, publishes them as a GitHub Release with checksums |
 
 A manual `Release` run builds the installers and keeps them as workflow artifacts without publishing, which is the way to test packaging changes.
@@ -176,13 +177,30 @@ The installer adds the entry under `OpenWithProgids`; Windows may still ask whic
 
 | Mode | Shortcut | Behaviour |
 |---|---|---|
-| Read | Ctrl+1 | Rendered document, table of contents, search, zoom, reading statistics |
+| Read | Ctrl+1 | Rendered document, table of contents, search, zoom, reading statistics. The first-run mode |
 | Edit | Ctrl+2 | CodeMirror 6 source editor with line numbers and Markdown highlighting |
 | Split | Ctrl+3 | Editor and preview side by side, draggable divider, 150 ms render debounce, optional synchronised scrolling |
 
 Switching modes never reloads from disk, never discards edits and never creates a new document. Unsaved changes are preserved for every tab and shown as a dot on the tab.
 
+A new install starts in **Read Mode**, because reading needs no editor to load; the last used mode is restored after that.
+
 **Zoom.** Read and Split share one level. *Ctrl++* / *Ctrl+-* step the rendered page through 50%, 67%, 75%, 80%, 90%, 100%, 110%, 125%, 150%, 175% and 200%, the status bar's −, + and percentage controls do the same, and the percentage button resets to 100% (*Ctrl+0*). It scales the document — text, tables, code, math and diagrams — not the application chrome, and the level is remembered between sessions. The range stops at 200% because `zoom` scales the available width too: in Split Mode at the smallest window a 300% page reflows to a handful of characters per line. Edit Mode has no preview, so the controls are disabled there.
+
+**Reading page.** The rendered document is a sheet of paper on a slightly darker desk, so the margin is visible rather than implied. Two selectors beside the zoom stepper choose the paper size and the side margin, independently, and both are remembered between sessions:
+
+| Paper | Width at 96 dpi | Text at Normal margin | Characters per line |
+|---|---|---|---|
+| A5 | 559 px | 439 px | ~64 |
+| A4 | 794 px | 674 px | ~98 |
+| US Letter | 816 px | 696 px | ~101 |
+| **A3** (default) | **1123 px** | **1003 px** | **~146** |
+
+Margins are **Narrow** (45 px ≈ 12 mm), **Normal** (60 px ≈ 16 mm) and **Wide** (94 px ≈ 25 mm). Normal is deliberately smaller than a word processor's 1 inch / 25 mm: at A4 that would leave 604 px of text, *narrower* than the 78-character column this replaced.
+
+The first-run default is **A3 / Normal**. A page has only a width on screen, so A3 is the size that fills a large window: at 1920 px it is a full 1123 px with ~146 characters per line, and at 1280 it shrinks to the pane (956 px, ~124 characters). That is very wide for prose — A4 (~98 characters) or A5 (~64) is easier to read — so treat A3 as the default for tables, code and side-by-side work, and pick a smaller page when reading. The choice is remembered, so it only needs making once.
+
+A page wider than its pane shrinks to fit rather than scrolling sideways, and the margin scales with it — A3 in Split Mode is a smaller sheet, not a cropped one. Only the width is fixed: the sheet grows as tall as its content. This is a screen aid like the zoom, so `print.css` collapses the sheet, its margin and its shadow, and the printer receives the document at 11 pt.
 
 ### Keyboard shortcuts
 
@@ -292,6 +310,8 @@ deliberately not implemented; see `ROADMAP.md`.
 - **Copy HTML** copies the rendered fragment currently displayed, not a standalone page.
 - **Export HTML** writes a self-contained `.html` file: inlined layout and highlighting CSS, KaTeX stylesheet and `woff2` fonts as data URLs, rendered Mermaid SVG, embedded local images and a no-script Content-Security-Policy meta tag. Comment blocks are stripped first (see Comments above). Exports over 25 MB are refused with the projected size instead of writing an unexpectedly large file. The result is reported (bytes, images embedded or left remote, diagrams rendered or failed), and remote images remain remote rather than being silently dropped.
 
+  The exported file keeps the reading page you chose: the page's text width is written as a `max-width` in `ch`, so the exported document opens at A3, A4, A5 or Letter width and still reflows in a narrow browser window instead of scrolling sideways. The desk, sheet and shadow are screen metaphors and stay out of the file, and printing an export collapses the page exactly as the app's own print stylesheet does. An export made before this change kept a fixed 78-character column regardless of the setting.
+
 ## Architecture
 
 ```text
@@ -302,7 +322,7 @@ src/
   hooks/         useDocumentRender, useScrollSpy, useShortcuts, useTheme, useDebounce
   lib/           markdownPipeline.ts, markdownWorker.ts, renderClient.ts,
                  exportHtml.ts, search.ts, comments.ts, slug.ts, assetResolver.ts,
-                 encoding.ts
+                 encoding.ts, page.ts, zoom.ts
   platform/      index.ts (interface), tauri.ts, fake.ts, choose.ts
   styles/        tokens.css, app.css, viewer.css, editor.css, print.css
 src-tauri/src/   lib.rs (commands, window lifecycle), paths.rs, remote.rs, settings.rs
@@ -366,7 +386,7 @@ Lighthouse cannot interact with the application, so this measures the **empty wo
 ## Testing
 
 ```bash
-npm test        # 400 tests (Vitest + React Testing Library, jsdom)
+npm test        # 437 tests (Vitest + React Testing Library, jsdom)
 npm run test:rust  # 43 tests (cargo test)
 ```
 
@@ -429,14 +449,14 @@ MDEDITOR_EXE="$LOCALAPPDATA/Markdown Editor/mdeditor.exe" npm run check:e2e
 
 Everything below was executed on the reference machine (11th Gen Intel Core i5-11320H, 16 GB RAM, Windows, Node 24.13.0, Rust 1.100.0).
 
-The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:ui` 24/24. The table below is 1.1.3, which fixes the defects listed in ROADMAP: 400 Vitest tests, 43 Rust tests, and all four packaged checks re-run against an installed build.
+The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:ui` 24/24. The table below is 1.1.3, which fixes the defects listed in ROADMAP: 434 Vitest tests, 43 Rust tests, and all four packaged checks re-run against an installed build.
 
 | Check | Command | Result |
 |---|---|---|
 | Type checking | `npm run typecheck` | passed, no diagnostics |
 | Linting | `npm run lint` | passed, 0 errors, 0 warnings |
 | Frontend production build | `npm run build` | passed; largest lazy chunks are Mermaid (~1.5 MB) and KaTeX fonts (~380 kB), both loaded on demand |
-| Unit and integration tests | `npm test` | 400 passed |
+| Unit and integration tests | `npm test` | 437 passed |
 | Native tests | `npm run test:rust` | 43 passed |
 | File association | double-click a `.md` in Explorer | launches the app with that file; second file forwards to the running window (verified: 1 process, tab added) |
 | Browser rendering check | `npm run check:ui` | 30/30 assertions against the production bundle, including replace-all, document zoom and the print output |

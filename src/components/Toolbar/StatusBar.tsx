@@ -1,6 +1,8 @@
 import type { DocState, DocumentStats, WorkspaceMode } from '../../lib/types';
+import type { PageSetting } from '../../lib/page';
 import { canZoomIn, canZoomOut, formatZoom } from '../../lib/zoom';
 import { isDirty } from '../../state/documents';
+import { PageControls } from './PageControls';
 
 interface StatusBarProps {
   doc: DocState | null;
@@ -10,6 +12,8 @@ interface StatusBarProps {
   zoom: number;
   /** False with no document open, and in Edit mode where there is no preview. */
   zoomEnabled: boolean;
+  page: PageSetting;
+  onPageChange: (page: PageSetting) => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onZoomReset: () => void;
@@ -22,6 +26,8 @@ export function StatusBar({
   rendering,
   zoom,
   zoomEnabled,
+  page,
+  onPageChange,
   onZoomIn,
   onZoomOut,
   onZoomReset,
@@ -75,6 +81,10 @@ export function StatusBar({
         </>
       ) : null}
       <span className="statusbar-item statusbar-mode">{mode} mode</span>
+
+      {/* Paper and margin sit beside the zoom stepper: same surface, same reason.
+          They describe the reading page, like the zoom does. */}
+      <PageControls page={page} onChange={onPageChange} disabled={!zoomEnabled} />
 
       {/* Zoom lives here, not in the toolbar: the toolbar row has no room left at
           the default window width, and this is where Word and PDF readers put it. */}

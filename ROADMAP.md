@@ -1,11 +1,11 @@
 # Roadmap
 
-Remaining work after Markdown Editor 1.1.3. Nothing here blocks normal use: the
+Remaining work after Markdown Editor 1.1.4. Nothing here blocks normal use: the
 application builds, runs and passes its automated checks. Items are grouped by
 whether they are defects, deliberate limits, or enhancements that were considered
 and consciously deferred.
 
-Current state: 400 TypeScript tests and 43 Rust tests pass. All four automatable
+Current state: 437 TypeScript tests and 43 Rust tests pass. All four automatable
 packaged-app checks were re-run against the newly installed build, not just the
 bundle in this checkout: `check:ui` 30/30, `check:app` 10 passed and 1 skipped
 (no file tab in the session to restore), `check:e2e` 20/20 and `check:security`
@@ -16,6 +16,28 @@ could not be re-run — UI Automation hung expanding a submenu and the process h
 to be killed — and last passed 5/5 on 1.1.1. File associations for `.md` and
 `.markdown` are registered by the installer and verified by double-click and
 second-instance forwarding.
+
+1.1.4 adds a reading page and fixes two layout defects, one of which shipped in
+1.1.3:
+
+- **The table of contents dragged the whole workspace.** `.workspace` used
+  `overflow: hidden`, which hides overflow *and* leaves the box programmatically
+  scrollable, so `scrollIntoView` — used by the TOC, search navigation and
+  `#anchor` links — scrolled it as well as the viewer. Clicking a heading near the
+  end of a document slid the panes and sidebar up out of the window while the
+  sheet stayed put, so the page appeared to shrink. Measured on the released 1.1.3
+  build with a 9 KB README: workspace `scrollTop` 593, pane `top` −524. Fixed with
+  `overflow: clip`, which hides overflow and cannot be scrolled. This was not
+  introduced by the reading page; it predates it.
+- **The reading page itself.** The rendered document is a sheet of paper on a
+  desk, with paper size (A5/A4/US Letter/A3) and margin (Narrow/Normal/Wide)
+  chosen independently in the status bar. Pages shrink to fit a narrow pane rather
+  than scrolling sideways, and print ignores the sheet entirely. Export HTML
+  follows the setting by writing a `max-width` in `ch`, so an exported file opens
+  at the width the author saw.
+- **Defaults are now Read Mode, A3, Normal.** A new install opens documents for
+  reading; the last used mode and page are restored afterwards. A3 is wide for
+  prose — A4 or A5 reads better — and is documented as such.
 
 1.1.3 is a reliability release; every item was a defect reproduced in the
 packaged application:
@@ -188,6 +210,7 @@ trade-off, so each needs an explicit decision.
 | Tabs are capped at 50 with a confirmation prompt | Prevents unbounded session files and memory growth | Raise or remove the limit; check session size and restore time |
 | Comments are block-form only, one blockquote after the annotated paragraph | Inline markers such as `{==text==}{>>note<<}` do not survive the Markdown parser: a note containing `$`, `*`, `[` or `|` degrades to literal text, so it would silently break for exactly the notes worth writing | A custom remark plugin with a dedicated inline node type, plus formatting, escaping and sanitizer work |
 | Export PDF opens the system print dialog; no `.pdf` is written directly | The dialog is the documented PDF path (spec §10.3, §11.3) and the print stylesheet already yields the document; writing the file ourselves needs WebView2's `ICoreWebView2_7::PrintToPdf` through `with_webview`, i.e. raw COM (`unsafe`, a refcounted callback, and a resolve-after-callback command shape) plus two new dependencies | Confine the `unsafe` to a small `#[cfg(windows)]` module, have the completion callback resolve an async command instead of blocking the UI thread (blocking inside `with_webview` deadlocks: the callback runs there), and cover it with a test that writes and re-reads a real file |
+| Reading page: one global paper size and margin, width-only, screen only | The sheet is a screen metaphor; it is not a print setting, and the page has no fixed height because content decides it. Stored as two global preferences, not per document. The default is A3/Normal, which is wide for prose (~146 characters at 1920) and was chosen for tables and code; A4 or A5 reads better for text | Per-document paper would need a persisted field per tab; a true print page size needs `@page` and changes physical output, which belongs to the print dialog |
 | Zoom is a reading aid: one global level, a fixed 50–200% ladder, rendered page only | It scales the document (text, tables, code, math, diagrams) and never the application chrome; print forces it back to 100%; the source editor keeps its own size. Stored as one global preference, not per document | Per-document zoom needs a persisted field per tab; Ctrl+wheel needs a wheel listener that suppresses the webview's own zoom; editor zoom is CodeMirror's own font setting |
 | Comments have no ids or status, and no inline-comment form | Editing and removal by menu and right-click exist, but a comment can only be anchored to a whole paragraph, and it has no identity to reply to or resolve | An anchor model (content hash or persisted id) for status/targeting, and a custom remark plugin for inline comments |
 

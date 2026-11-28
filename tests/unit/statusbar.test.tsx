@@ -17,6 +17,8 @@ describe('StatusBar status label', () => {
     rendering: false,
     zoom: 1,
     zoomEnabled: true,
+    page: { paper: 'a4' as const, margin: 'normal' as const },
+    onPageChange: () => undefined,
     onZoomIn: () => undefined,
     onZoomOut: () => undefined,
     onZoomReset: () => undefined,

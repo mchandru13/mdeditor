@@ -15,6 +15,8 @@ const UI = {
   syncScroll: false,
   zoom: 1.25,
   splitRatio: 0.4,
+  paper: 'a4' as const,
+  margin: 'normal' as const,
 };
 
 describe('session serialization', () => {
@@ -210,7 +212,8 @@ describe('session parsing guards', () => {
     });
     const parsed = parseSettings(json);
     expect(parsed?.theme).toBe('system');
-    expect(parsed?.mode).toBe('split');
+    // Read Mode is the first-run default, so an unrecognised mode lands there.
+    expect(parsed?.mode).toBe('read');
   });
 });
 

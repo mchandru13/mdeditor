@@ -62,10 +62,19 @@
     overflow: visible;
     padding: 0;
     height: auto;
+    /* The desk is a screen metaphor; paper does not sit on a desk once printed. */
+    background: #ffffff;
   }
 
   .markdown-body {
     max-width: none;
+    /* The reading page is a screen aid like the zoom: the sheet, its margins and
+       its shadow collapse so the printer sees the document, not the metaphor. */
+    width: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
     font-size: 11pt;
     line-height: 1.5;
     color: #000;

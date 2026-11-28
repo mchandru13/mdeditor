@@ -3,6 +3,12 @@
 
   --bg: #f7f7f8;
   --bg-elevated: #ffffff;
+  /* The reading page sits on a slightly darker desk than the app background, so
+     the sheet edge reads as paper rather than as another card. */
+  --desk: #eceded;
+  --page-bg: #ffffff;
+  --page-border: #e2e4e8;
+  --page-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 6px 16px rgb(0 0 0 / 7%);
   --bg-inset: #f0f1f3;
   --bg-hover: #eceef1;
   --bg-active: #e3e6ea;
@@ -52,6 +58,12 @@
 
   --bg: #1b1d21;
   --bg-elevated: #23262b;
+  /* In dark mode the paper is a lifted surface, not a white one: a lit sheet
+     would glare, and a darker one would vanish into the desk. */
+  --desk: #17191c;
+  --page-bg: #22252a;
+  --page-border: #32373e;
+  --page-shadow: 0 1px 2px rgb(0 0 0 / 45%), 0 8px 22px rgb(0 0 0 / 35%);
   --bg-inset: #2a2e34;
   --bg-hover: #2f343b;
   --bg-active: #39404a;

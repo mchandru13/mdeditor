@@ -43,6 +43,7 @@ import {
 } from './lib/search';
 import type { DocId, DocState, WorkspaceMode } from './lib/types';
 import type { RenderOutput } from './lib/markdownPipeline';
+import { DEFAULT_PAGE, type PageSetting } from './lib/page';
 import { DEFAULT_ZOOM, stepZoom } from './lib/zoom';
 import { RICH_CONTENT_LIMIT } from './hooks/useDocumentRender';
 import { PlatformProvider } from './platform/context';
@@ -66,6 +67,12 @@ export interface AppProps {
   initialMode?: WorkspaceMode;
 }
 
+/**
+ * Read Mode on first run: a reader opens documents far more often than it edits
+ * them, and Read Mode has no editor to load. A stored session still wins.
+ */
+const DEFAULT_MODE: WorkspaceMode = 'read';
+
 /** Larger files are refused rather than silently degrading (§14.3). */
 const MAX_DOCUMENT_CHARS = 20 * 1024 * 1024;
 /** Soft tab limit; opening beyond it asks for confirmation. */
@@ -81,15 +88,16 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
   const platform = useMemo(() => providedPlatform ?? createPlatform(), [providedPlatform]);
 
   const [documents, dispatch] = useReducer(documentsReducer, undefined, emptyDocumentsState);
-  const [mode, setMode] = useState<WorkspaceMode>(initialMode ?? 'split');
+  const [mode, setMode] = useState<WorkspaceMode>(initialMode ?? DEFAULT_MODE);
   /** Latest mode for callbacks that must not be rebuilt when it changes. */
-  const modeRef = useRef<WorkspaceMode>(initialMode ?? 'split');
+  const modeRef = useRef<WorkspaceMode>(initialMode ?? DEFAULT_MODE);
   modeRef.current = mode;
   const [theme, setTheme] = useState<ThemeMode>('system');
   const [tocVisible, setTocVisible] = useState(true);
   const [splitRatio, setSplitRatio] = useState(0.5);
   const [syncScroll, setSyncScroll] = useState(true);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
+  const [page, setPage] = useState<PageSetting>(DEFAULT_PAGE);
   const [spellCheck, setSpellCheck] = useState(true);
 
   const [searchOpen, setSearchOpen] = useState(false);
@@ -385,6 +393,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
         setSpellCheck(parsed.spellCheck);
         setSyncScroll(parsed.syncScroll);
         setZoom(parsed.zoom);
+        setPage({ paper: parsed.paper, margin: parsed.margin });
         setSplitRatio(parsed.splitRatio);
 
         const restoredIds: DocId[] = [];
@@ -432,6 +441,8 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
         syncScroll,
         zoom,
         splitRatio,
+        paper: page.paper,
+        margin: page.margin,
       }, isDirty);
 
       void platform.saveSettings(json).catch((error: unknown) => {
@@ -440,7 +451,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
     }, 800);
 
     return () => clearTimeout(timer);
-  }, [documents, theme, mode, tocVisible, spellCheck, syncScroll, zoom, splitRatio, hydrated, platform]);
+  }, [documents, theme, mode, tocVisible, spellCheck, syncScroll, zoom, splitRatio, page, hydrated, platform]);
 
   // Load file contents for restored tabs that only had a path.
   useEffect(() => {
@@ -1187,6 +1198,8 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
         title: ready.current.title,
         theme: resolvedTheme,
         css: EXPORT_CSS,
+        // The exported file keeps the reading page the author chose on screen.
+        page,
         katexCss: assets.KATEX_CSS,
         fonts: assets.KATEX_FONTS,
         assetOrigins: assetOrigin ? [assetOrigin, 'asset://localhost'] : ['asset://localhost'],
@@ -1207,7 +1220,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
           : `Export failed: ${describe(error)}`,
       );
     }
-  }, [ensureOutput, platform, resolvedTheme]);
+  }, [ensureOutput, page, platform, resolvedTheme]);
 
   /* -------------------------------------------------------------------- menu */
 
@@ -1543,6 +1556,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
                     ref={viewerRef}
                     containerRef={viewerElementRef}
                     zoom={zoom}
+                    page={page}
                     headings={headings}
                     error={render.error}
                     onScroll={onViewerScroll}
@@ -1595,6 +1609,8 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
           rendering={render.rendering}
           zoom={zoom}
           zoomEnabled={zoomEnabled}
+          page={page}
+          onPageChange={setPage}
           onZoomIn={zoomIn}
           onZoomOut={zoomOut}
           onZoomReset={zoomReset}

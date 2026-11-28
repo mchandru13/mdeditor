@@ -26,31 +26,28 @@ GitHub Actions from the `v{version}` tag.
 
 ## What changed in {version}
 
-A reliability release. Every item below was a defect reproduced in the packaged
-application, not a refactor.
+- **A reading page.** The rendered document is now a sheet of paper on a slightly
+  darker desk, with a margin you can see. Two selectors beside the zoom stepper
+  choose the paper — A5, A4, US Letter or A3 — and the margin — Narrow, Normal or
+  Wide, roughly 12, 16 and 25 mm. A page wider than its pane shrinks to fit, so A3
+  in Split Mode is a smaller sheet rather than a sideways scroll, and printing
+  ignores the sheet entirely. Export HTML follows the setting too, so an exported
+  file opens at the width you were reading.
+- **The table of contents no longer drags the layout.** Clicking a heading near
+  the end of a document used to slide the whole workspace — sidebar and panes —
+  up out of the window, leaving the page apparently shrunk. This shipped in 1.1.3
+  and is fixed here; it affected search navigation and `#anchor` links as well.
+- **Read Mode, A3 and Normal are the first-run defaults.** A new install opens
+  documents for reading. A3 is wide for prose — A4 or A5 is easier to read if you
+  mostly write text.
 
-- **One File → New click created several documents** — two, then four, then more,
-  so the tab count multiplied with every click. The native menu subscription was
-  registered through an asynchronous IPC call, and unsubscribing before that call
-  finished silently did nothing, leaving a listener that ran forever; the menu
-  handler was also being re-subscribed after every preview render and every trip
-  in or out of Edit Mode. It is now subscribed exactly once.
-- **Single Replace did nothing in Split Mode.** Replace was offered there, but
-  only Edit Mode built the list of matches it edits. Split Mode now searches the
-  source, and leaves comment text alone, matching the documented behaviour.
-- **Enter while searching could delete text.** After stepping to a match, focus
-  moved into the editor, so the next Enter — the documented *next match* key —
-  was typed into the document and replaced the selected match with a newline.
-- **A file deleted while open still showed "Saved".** The status bar now says
-  *File missing*, keeps your text, and clears the mark if the file comes back.
-- **Export HTML could write an older revision.** Editing in Edit Mode, which does
-  not re-render, then exporting wrote the pre-edit document. Export now renders
-  the current source itself.
-- **Relative images broke after Save As** into a new folder, because the asset
-  scope was never granted for it.
-- **`5000+` match counts now appear** when search hits its cap, as documented.
-- **The Open URL dialog** returned focus to its own input instead of the button
-  that opened it, and lost the caret on any re-render.
+Also in this line, from 1.1.3:
+
+- One File → New click could create several documents; single Replace did nothing
+  in Split Mode; Enter while searching could delete the selected text; a file
+  deleted while open still showed "Saved"; Export HTML could write an older
+  revision; Save As broke relative images; the documented `5000+` match count was
+  never shown. See ROADMAP.md for the measurements behind each.
 
 Still the reason to upgrade if you are on an older version:
 

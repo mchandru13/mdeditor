@@ -1,5 +1,9 @@
 /** Self-contained stylesheet for exported HTML. Uses literal values (no build
- * pipeline, no external requests) and mirrors the viewer's typography. */
+ * pipeline, no external requests) and mirrors the viewer's typography.
+ *
+ * The reading page is not in here: its width and margin depend on the user's
+ * choice, so `buildStandaloneHtml` writes them from the page setting. Only the
+ * fallback for a bare tree stays static. */
 export const EXPORT_CSS = `
 :root{color-scheme:light;--bg:#ffffff;--text:#1c1e21;--muted:#5c636b;--border:#d8dbe0;--inset:#f4f5f6;--accent:#1b64c4;--code:#7a2f8a;--kw:#9b1d5c;--str:#1a6b3c;--num:#8a4b00;--com:#6b7280}
 html[data-theme="dark"]{color-scheme:dark;--bg:#1b1d21;--text:#e6e8ea;--muted:#a7adb6;--border:#343940;--inset:#23262b;--accent:#6aa8f5;--code:#e0a6f5;--kw:#ff8ab8;--str:#8fd6a8;--num:#f0b072;--com:#8b919a}

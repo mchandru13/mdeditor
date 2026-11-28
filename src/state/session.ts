@@ -5,6 +5,7 @@
  * to be a saved file. */
 
 import type { DocOrigin, DocState, EncodingInfo, WorkspaceMode } from '../lib/types';
+import { clampMargin, clampPaper, type PageMargin, type PaperSize } from '../lib/page';
 import { clampZoom, DEFAULT_ZOOM } from '../lib/zoom';
 
 export const SETTINGS_VERSION = 1;
@@ -31,6 +32,8 @@ export interface PersistedSettings {
   syncScroll: boolean;
   zoom: number;
   splitRatio: number;
+  paper: PaperSize;
+  margin: PageMargin;
   docs: PersistedDoc[];
   activeIndex: number;
 }
@@ -43,6 +46,8 @@ export interface PersistedUi {
   syncScroll: boolean;
   zoom: number;
   splitRatio: number;
+  paper: PaperSize;
+  margin: PageMargin;
 }
 
 const THEMES: ThemeMode[] = ['light', 'dark', 'system'];
@@ -131,6 +136,8 @@ export function serializeSettings(
     syncScroll: ui.syncScroll,
     zoom: ui.zoom,
     splitRatio: ui.splitRatio,
+    paper: ui.paper,
+    margin: ui.margin,
     docs: persisted,
     activeIndex,
   };
@@ -154,7 +161,9 @@ export function parseSettings(raw: string | null): PersistedSettings | null {
   if (parsed.version !== SETTINGS_VERSION) return null;
 
   const theme = THEMES.includes(parsed.theme as ThemeMode) ? (parsed.theme as ThemeMode) : 'system';
-  const mode = MODES.includes(parsed.mode as WorkspaceMode) ? (parsed.mode as WorkspaceMode) : 'split';
+  // Read Mode is the first-run default; a file with an unknown mode value falls
+  // back to it rather than to Split.
+  const mode = MODES.includes(parsed.mode as WorkspaceMode) ? (parsed.mode as WorkspaceMode) : 'read';
 
   const docs: PersistedDoc[] = Array.isArray(parsed.docs)
     ? parsed.docs
@@ -197,6 +206,11 @@ export function parseSettings(raw: string | null): PersistedSettings | null {
       typeof parsed.splitRatio === 'number' && parsed.splitRatio > 0.15 && parsed.splitRatio < 0.85
         ? parsed.splitRatio
         : 0.5,
+    // Absent from settings written before the reading page existed, and an
+    // unknown value is treated the same way: fall back rather than reject the
+    // whole file, so the rest of the session still restores.
+    paper: clampPaper(parsed.paper),
+    margin: clampMargin(parsed.margin),
     docs,
     activeIndex,
   };

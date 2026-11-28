@@ -266,7 +266,17 @@
 .workspace {
   display: flex;
   min-height: 0;
+  /* `hidden` first, `clip` second, so a browser that understands `clip` wins and
+     one that does not keeps the previous behaviour. Order matters: the later
+     declaration is the one that applies, and getting it backwards silently
+     reverts the fix.
+     `clip` rather than `hidden` because both hide overflow, but `hidden` still
+     leaves the box programmatically scrollable, so `scrollIntoView` — used by the
+     table of contents, search navigation and `#anchor` links — scrolls it as well
+     as the viewer. That dragged the whole workspace, sidebar included, off the
+     top of the window when a heading sat below the fold. `clip` cannot scroll. */
   overflow: hidden;
+  overflow: clip;
   background: var(--bg);
   position: relative;
 }

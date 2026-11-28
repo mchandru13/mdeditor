@@ -1109,6 +1109,64 @@ describe('every native menu command has an observable effect', () => {
     });
   });
 
+  it('file.exportHtml writes the page size the reader chose', async () => {
+    // The exported file used to ignore the reading page entirely and carry the
+    // old fixed 78ch column, so this drives the setting through the real export
+    // path rather than checking the builder in isolation.
+    const { platform } = renderApp(
+      {
+        files: { 'C:\\docs\\page.md': '# Page\n\nbody\n' },
+        savePath: 'C:\\out\\page.html',
+      },
+      'read',
+    );
+    await act(async () => {
+      platform.dragDrop(['C:\\docs\\page.md']);
+    });
+    await screen.findByRole('tab', { name: /page\.md/ });
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Page' })).toBeInTheDocument(), {
+      timeout: 10000,
+    });
+
+    fireEvent.change(screen.getByLabelText('Paper size'), { target: { value: 'a3' } });
+    fireEvent.change(screen.getByLabelText('Page margin'), { target: { value: 'normal' } });
+
+    await act(async () => {
+      platform.emitMenu('file.exportHtml');
+    });
+
+    await waitFor(
+      () => {
+        const html = platform.files.get('C:\\out\\page.html') ?? '';
+        // A3/Normal is 124 characters of text width. The static 78ch fallback is
+        // still in the stylesheet, so what matters is that the page rule is
+        // later and therefore wins.
+        expect(html).toContain('max-width:124ch');
+        const pageAt = html.indexOf('max-width:124ch');
+        const fallbackAt = html.indexOf('max-width:78ch');
+        expect(fallbackAt).toBeGreaterThan(-1);
+        expect(pageAt).toBeGreaterThan(fallbackAt);
+        // And the printed page still collapses, as the app's own print CSS does.
+        expect(html).toMatch(/@media print\{\.markdown-body\{max-width:none/);
+      },
+      { timeout: 10000 },
+    );
+
+    // Changing the page to A5 exports at the smaller width, so the value is read
+    // at export time rather than captured once.
+    fireEvent.change(screen.getByLabelText('Paper size'), { target: { value: 'a5' } });
+    await act(async () => {
+      platform.emitMenu('file.exportHtml');
+    });
+    await waitFor(
+      () => {
+        const html = platform.files.get('C:\\out\\page.html') ?? '';
+        expect(html).toContain('max-width:54ch');
+      },
+      { timeout: 10000 },
+    );
+  });
+
   it('file.print asks the platform to print, and file.exit closes the window', async () => {
     const { platform } = renderApp();
     await act(async () => {

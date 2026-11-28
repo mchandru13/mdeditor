@@ -16,6 +16,7 @@ import {
   MATH_DISPLAY_CLASS,
   MATH_INLINE_CLASS,
 } from './markdownPipeline';
+import { marginWidth, paperWidth, type PageSetting } from './page';
 import { isSafeSvg } from './svgSafety';
 
 export const EXPORT_LIMIT_BYTES = 25 * 1024 * 1024;
@@ -42,7 +43,57 @@ export interface ExportOptions {
   renderMermaid: (source: string) => Promise<string>;
   fetchAsDataUrl: (url: string) => Promise<string | null>;
   assetOrigins: string[];
+  /**
+   * The reading page the document is shown on. Exported HTML is opened in a
+   * browser, not in this app, so the page is written as a `max-width` in ch
+   * units: it matches the app's measurement and still reflows in a narrow
+   * window instead of forcing a horizontal scrollbar.
+   */
+  page?: PageSetting;
   limitBytes?: number;
+}
+
+/**
+ * Advance width of `0` in the exported document: 8.078px.
+ *
+ * Measured inside a generated export file, which is the only place the figure
+ * matters — the app's own viewer uses a different stack and reports 7.5px, and a
+ * direct <div style="width:1ch"> probe also reports 7.5px because it does not
+ * resolve the same way. Using either of those made an exported A3 sheet ~7%
+ * wider than the screen page it came from (157 characters against 146).
+ */
+const EXPORT_CH_PX = 8.078;
+
+/**
+ * The reading page for an exported file.
+ *
+ * `max-width` rather than `width`: the export is opened in a browser of unknown
+ * size, and a fixed width would give a narrow window a horizontal scrollbar. The
+ * figure is the page's text width in characters, and the side padding is zero
+ * because the margin is the space `max-width` is not already using.
+ */
+function pageRule(page: PageSetting): string {
+  const chars = pageContentChars(page);
+  // The print reset is repeated here because this rule is appended after the
+  // base stylesheet: at equal specificity a later declaration wins, so without
+  // it `max-width` would survive into print and shrink the printed page.
+  return (
+    `body{padding:32px 24px 64px}` +
+    `.markdown-body{max-width:${chars}ch;margin:0 auto;padding:0}` +
+    `@media print{.markdown-body{max-width:none;padding:0}}`
+  );
+}
+
+/**
+ * Width for the exported page, in `ch` so it scales with the reader's font size.
+ *
+ * The export is opened in a browser at whatever width, so the page is written as
+ * a maximum with a `ch` cap rather than a fixed pixel width.
+ */
+export function pageContentChars(page: PageSetting): number {
+  const margin = marginWidth(page.margin);
+  const textPixels = Math.max(0, paperWidth(page.paper) - margin * 2);
+  return Math.max(24, Math.round(textPixels / EXPORT_CH_PX));
 }
 
 export class ExportTooLargeError extends Error {
@@ -250,7 +301,8 @@ export async function buildStandaloneHtml(options: ExportOptions): Promise<{
   report.fontsEmbedded = katexCss.embedded;
 
   const body = toHtml(tree, { allowDangerousHtml: true });
-  const css = `${options.css}\n${katexCss.css}`;
+  const pageCss = options.page ? pageRule(options.page) : '';
+  const css = `${options.css}\n${pageCss}\n${katexCss.css}`;
 
   const html = `<!doctype html>
 <html lang="en" data-theme="${options.theme}">

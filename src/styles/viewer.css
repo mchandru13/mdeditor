@@ -4,6 +4,9 @@
   overflow-y: auto;
   padding: 24px 32px 48px;
   scroll-behavior: auto;
+  /* The desk the sheet lies on. Matches the padding above, so the page floats
+     instead of touching the pane edges. */
+  background: var(--desk);
 }
 
 .viewer-error {
@@ -26,6 +29,8 @@
   color: var(--text-faint);
 }
 
+/* A sheet of paper on the desk. The size and side margins come from the inline
+   style, which knows the measured pane width; this only supplies the look. */
 .markdown-body {
   max-width: 78ch;
   margin: 0 auto;
@@ -33,6 +38,24 @@
   font-size: 15px;
   line-height: 1.65;
   overflow-wrap: break-word;
+  background: var(--page-bg);
+  border: 1px solid var(--page-border);
+  border-radius: 2px;
+  box-shadow: var(--page-shadow);
+  /* Top and bottom padding is breathing room on the page; the side padding is
+     the margin and is set inline so it can shrink with a narrow pane. */
+  padding-block: 32px;
+  /* Fills the viewer's content box (measured 657px of a 729px viewer, the
+     difference being the viewer's own 24px + 48px padding). Note that this
+     resolves against the *content* box, so the desk seen below a short sheet is
+     the viewer's bottom padding, not a gap. */
+  min-height: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .markdown-body {
+    transition: width 120ms ease, padding 120ms ease;
+  }
 }
 
 .markdown-body > *:first-child {
