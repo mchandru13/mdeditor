@@ -12,6 +12,49 @@ import { fileTitle, type Platform } from './index';
 
 const MARKDOWN_FILTER = [{ name: 'Markdown', extensions: ['md', 'markdown'] }];
 
+/**
+ * Subscribes now, unsubscribes whenever the caller asks — including if it asks
+ * before the asynchronous registration has finished.
+ *
+ * Tauri's `listen()` and `onDragDropEvent()` both resolve the unlisten function
+ * asynchronously. Storing it in a local and returning `() => unlisten?.()` looks
+ * correct but leaks: when a React effect cleans up before the promise settles,
+ * `unlisten` is still undefined, the optional call does nothing, and the listener
+ * outlives the effect forever. Those leaked listeners are what made one File →
+ * New click create several documents.
+ *
+ * Delivery is gated on `cancelled` as well, so "unsubscribed" means "the handler
+ * never runs again" even for an event that arrives between the call and the
+ * registration being removed.
+ */
+function subscription<P>(
+  handler: (payload: P) => void,
+  register: (notify: (payload: P) => void) => Promise<() => void>,
+): () => void {
+  let unlisten: (() => void) | null = null;
+  let cancelled = false;
+
+  const notify = (payload: P) => {
+    if (!cancelled) handler(payload);
+  };
+
+  void register(notify).then(
+    (dispose) => {
+      if (cancelled) dispose();
+      else unlisten = dispose;
+    },
+    // A failed registration is not retryable from here; the caller still gets a
+    // working unsubscribe, which is all it can do with a failure.
+    () => undefined,
+  );
+
+  return () => {
+    cancelled = true;
+    unlisten?.();
+    unlisten = null;
+  };
+}
+
 function assetOrigin(): string {
   return navigator.userAgent.includes('Windows') || navigator.userAgent.includes('Linux')
     ? 'http://asset.localhost'
@@ -96,42 +139,31 @@ export function createTauriPlatform(): Platform {
     },
 
     onDragDrop(handler) {
-      let unlisten: (() => void) | undefined;
-      void getCurrentWebview()
-        .onDragDropEvent((event) => {
-          if (event.payload.type === 'drop') handler(event.payload.paths);
-        })
-        .then((dispose) => {
-          unlisten = dispose;
-        });
-
-      return () => unlisten?.();
+      return subscription<{ type: string; paths: string[] }>(
+        (payload) => handler(payload.paths),
+        (notify) =>
+          getCurrentWebview().onDragDropEvent((event) => {
+            if (event.payload.type === 'drop') notify(event.payload);
+          }),
+      );
     },
 
     onCloseRequested(handler) {
-      let unlisten: (() => void) | undefined;
-      void listen('mdeditor://close-requested', () => handler()).then((dispose) => {
-        unlisten = dispose;
-      });
-      return () => unlisten?.();
+      return subscription<null>(() => handler(), (notify) =>
+        listen('mdeditor://close-requested', () => notify(null)),
+      );
     },
 
     onMenuCommand(handler) {
-      let unlisten: (() => void) | undefined;
-      void listen<string>('mdeditor://menu', (event) => handler(event.payload)).then((dispose) => {
-        unlisten = dispose;
-      });
-      return () => unlisten?.();
+      return subscription<string>(handler, (notify) =>
+        listen<string>('mdeditor://menu', (event) => notify(event.payload)),
+      );
     },
 
     onOpenFile(handler) {
-      let unlisten: (() => void) | undefined;
-      void listen<string>('mdeditor://open-file', (event) => handler(event.payload)).then(
-        (dispose) => {
-          unlisten = dispose;
-        },
+      return subscription<string>(handler, (notify) =>
+        listen<string>('mdeditor://open-file', (event) => notify(event.payload)),
       );
-      return () => unlisten?.();
     },
 
     async confirmDiscard(names) {

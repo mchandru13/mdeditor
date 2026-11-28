@@ -26,29 +26,39 @@ GitHub Actions from the `v{version}` tag.
 
 ## What changed in {version}
 
-- **Zoom in Read and Split Mode.** *Ctrl++* / *Ctrl+-* scale the rendered page
-  like a PDF reader — text, tables, code, math and diagrams together — through
-  50% to 200%, and *Ctrl+0* returns to actual size. The same controls sit in the
-  status bar and in **View → Zoom In / Zoom Out / Actual Size**, and the level is
-  remembered between sessions. The source editor, the application chrome and the
-  printed page stay at their own sizes.
-- **Printing from Split Mode prints only the document.** A stylesheet ordering
-  bug let the source editor's line-number gutter and raw Markdown print above
-  the rendered page; *Print / Export PDF…* now produces the document alone, and
-  the browser check asserts the print output.
-- **The outline follows you while scrolling**, including at 200%, and a long file
-  path no longer pushes the zoom controls off the status bar.
+A reliability release. Every item below was a defect reproduced in the packaged
+application, not a refactor.
 
-Unchanged from 1.1.0, and still the reason to upgrade if you are on 1.0.3:
+- **One File → New click created several documents** — two, then four, then more,
+  so the tab count multiplied with every click. The native menu subscription was
+  registered through an asynchronous IPC call, and unsubscribing before that call
+  finished silently did nothing, leaving a listener that ran forever; the menu
+  handler was also being re-subscribed after every preview render and every trip
+  in or out of Edit Mode. It is now subscribed exactly once.
+- **Single Replace did nothing in Split Mode.** Replace was offered there, but
+  only Edit Mode built the list of matches it edits. Split Mode now searches the
+  source, and leaves comment text alone, matching the documented behaviour.
+- **Enter while searching could delete text.** After stepping to a match, focus
+  moved into the editor, so the next Enter — the documented *next match* key —
+  was typed into the document and replaced the selected match with a newline.
+- **A file deleted while open still showed "Saved".** The status bar now says
+  *File missing*, keeps your text, and clears the mark if the file comes back.
+- **Export HTML could write an older revision.** Editing in Edit Mode, which does
+  not re-render, then exporting wrote the pre-edit document. Export now renders
+  the current source itself.
+- **Relative images broke after Save As** into a new folder, because the asset
+  scope was never granted for it.
+- **`5000+` match counts now appear** when search hits its cap, as documented.
+- **The Open URL dialog** returned focus to its own input instead of the button
+  that opened it, and lost the caret on any re-render.
 
-- **Comments, stored in the file.** Select text and choose **Edit → Add
-  Comment…** or press **Ctrl+Shift+M** (or right-click the selection). The note
-  is written into the Markdown as a `> [!comment]` blockquote, so an assistant
-  or another editor reading the file sees it beside the text it annotates.
-- **Managing comments.** Right-click a rendered comment to **Edit** or **Remove**
-  it, or use Edit → Edit Comment…, Remove Comment and Remove All Comments.
-- **Fewer ways to lose work.** A restored tab no longer starts out marked Saved
-  (which could let Ctrl+S overwrite the file with a truncated recovery copy),
+Still the reason to upgrade if you are on an older version:
+
+- **Zoom in Read and Split Mode.** *Ctrl++* / *Ctrl+-* / *Ctrl+0*, the status-bar
+  stepper and **View → Zoom**, remembered between sessions.
+- **Comments, stored in the file.** Select text and press **Ctrl+Shift+M**; the
+  note is written as a `> [!comment]` blockquote beside the text it annotates.
+- **Fewer ways to lose work.** A restored tab no longer starts out marked Saved,
   undo no longer leaks one tab's text into another, and a settings file this
   build cannot read is left on disk instead of being replaced with defaults.
 

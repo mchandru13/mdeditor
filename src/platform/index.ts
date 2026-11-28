@@ -50,8 +50,24 @@ export function fileTitle(path: string): string {
   return name.length > 0 ? name : path;
 }
 
+/**
+ * The folder containing `path`, in the separator style the path was written in.
+ *
+ * The two roots have to come out as real folders because the result is handed to
+ * `allow_asset_dir`, which grants the webview the asset protocol for it:
+ * `C:\notes.md` is `C:\`, and `/notes.md` is `/`, never the path itself. `C:` is
+ * also a directory to Windows, but it means *the current directory on drive C*,
+ * so granting it would scope the images next to the document to whatever folder
+ * the process happened to start in. A bare name has no folder to name, so the
+ * current directory is used.
+ */
 export function parentDir(path: string): string {
   const normalised = path.replace(/\\/g, '/');
   const index = normalised.lastIndexOf('/');
-  return index <= 0 ? normalised : path.slice(0, index);
+
+  if (index < 0) return '.';
+  if (index === 0) return '/';
+  // `C:/notes.md` → the root of the drive, separating with the original style.
+  if (index === 2 && normalised[1] === ':') return `${normalised.slice(0, 2)}\\`;
+  return path.slice(0, index);
 }

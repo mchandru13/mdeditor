@@ -34,6 +34,7 @@ import { EXPORT_CSS } from './lib/exportStyles';
 import type { Renderer } from './lib/renderClient';
 import {
   createHighlighter,
+  DEFAULT_MATCH_LIMIT,
   findSourceMatches,
   findTextMatches,
   type Highlighter,
@@ -81,6 +82,9 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
 
   const [documents, dispatch] = useReducer(documentsReducer, undefined, emptyDocumentsState);
   const [mode, setMode] = useState<WorkspaceMode>(initialMode ?? 'split');
+  /** Latest mode for callbacks that must not be rebuilt when it changes. */
+  const modeRef = useRef<WorkspaceMode>(initialMode ?? 'split');
+  modeRef.current = mode;
   const [theme, setTheme] = useState<ThemeMode>('system');
   const [tocVisible, setTocVisible] = useState(true);
   const [splitRatio, setSplitRatio] = useState(0.5);
@@ -95,6 +99,8 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [textMatches, setTextMatches] = useState<TextMatch[]>([]);
   const [sourceMatches, setSourceMatches] = useState<SourceMatch[]>([]);
+  /** True when the finder stopped at its cap and the count is a lower bound. */
+  const [matchCapReached, setMatchCapReached] = useState(false);
   const [activeMatch, setActiveMatch] = useState(0);
 
   const [urlDialogOpen, setUrlDialogOpen] = useState(false);
@@ -139,25 +145,37 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
   const allowRemoteImages = doc ? remoteImagesAllowed.has(doc.id) : false;
   const render = useDocumentRender(doc, mode, platform, rendererRef, allowRemoteImages);
 
+  // The latest render, readable from callbacks that must not be rebuilt on every
+  // render completion (the menu handler is one). Reading `render.output` inside
+  // a `useCallback` tied it to a new function per finished render, which tore
+  // down and re-subscribed the native menu listener each time.
+  const renderRef = useRef(render);
+  renderRef.current = render;
+
   // Zoom belongs to the rendered preview. In Edit Mode, or with no document
   // open, there is nothing to scale: stepping the level there would change what
   // the user sees on the next mode switch with nothing to show for it now.
   const zoomEnabled = previewMode && doc !== null;
+  // Read through a ref by the zoom callbacks below: they are dependencies of the
+  // native-menu effect, and a mode switch changes `zoomEnabled`, which rebuilt
+  // them and re-subscribed the menu listener on every trip in or out of Edit.
+  const zoomEnabledRef = useRef(zoomEnabled);
+  zoomEnabledRef.current = zoomEnabled;
 
   const zoomIn = useCallback(() => {
-    if (!zoomEnabled) return;
+    if (!zoomEnabledRef.current) return;
     setZoom((value) => stepZoom(value, 1));
-  }, [zoomEnabled]);
+  }, []);
 
   const zoomOut = useCallback(() => {
-    if (!zoomEnabled) return;
+    if (!zoomEnabledRef.current) return;
     setZoom((value) => stepZoom(value, -1));
-  }, [zoomEnabled]);
+  }, []);
 
   const zoomReset = useCallback(() => {
-    if (!zoomEnabled) return;
+    if (!zoomEnabledRef.current) return;
     setZoom(DEFAULT_ZOOM);
-  }, [zoomEnabled]);
+  }, []);
 
   const loadRemoteImages = useCallback(() => {
     if (!doc) return;
@@ -169,9 +187,18 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
   }, []);
 
   const headings = useMemo(() => render.output?.headings ?? [], [render.output]);
+  // Edit Mode never re-renders, so the last render's statistics can describe an
+  // earlier revision and there is nothing that will correct them. Split Mode is
+  // merely mid-debounce: the preview is about to catch up, so hiding the numbers
+  // for every keystroke would be worse than showing them a moment stale.
+  const stats = useMemo(() => {
+    if (!doc) return null;
+    if (mode !== 'edit') return render.output?.stats ?? null;
+    return render.renderedSource === doc.source ? render.output?.stats ?? null : null;
+  }, [doc, mode, render.output, render.renderedSource]);
   const activeHeading = useScrollSpy(viewerElementRef, headings, previewMode, zoom);
 
-  const searchCount = mode === 'edit' ? sourceMatches.length : textMatches.length;
+  const searchCount = mode === 'read' ? textMatches.length : sourceMatches.length;
 
   /* ---------------------------------------------------------------- documents */
 
@@ -275,11 +302,16 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
       try {
         await platform.writeFile(path, toFileText(target.source, target.encoding), target.encoding.bom);
         const diskModifiedAt = await platform.modifiedTime(path);
+        // A Save As may land in a folder this document has never rendered from,
+        // so the asset protocol has to be granted for it exactly as `openPath`
+        // does. Without this, relative images that resolved a moment ago break.
+        const dir = parentDir(path);
+        await platform.allowAssetDir(dir);
         dispatch({
           type: 'saved',
           id: target.id,
           savedSource: target.source,
-          origin: { kind: 'file', path, dir: parentDir(path) },
+          origin: { kind: 'file', path, dir },
           title: fileTitle(path),
           encoding: target.encoding,
           diskModifiedAt,
@@ -537,6 +569,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
     if (!searchOpen || query.length === 0 || !doc) {
       setTextMatches([]);
       setSourceMatches([]);
+      setMatchCapReached(false);
       highlighterRef.current?.clear();
       return;
     }
@@ -551,19 +584,53 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
       setActiveMatch((current) => (reset ? 0 : Math.min(current, Math.max(0, count - 1))));
     };
 
+    // The finder stops at a cap, so its length is a lower bound once the cap is
+    // hit. Asking for one more result than is kept is what tells the two cases
+    // apart: exactly 5000 matches is exact, 5001 means "at least 5000".
+    const limitNow = () => DEFAULT_MATCH_LIMIT + 1;
+    const trim = <T,>(found: T[]) => {
+      const hit = found.length > DEFAULT_MATCH_LIMIT;
+      return { found: hit ? found.slice(0, DEFAULT_MATCH_LIMIT) : found, hit };
+    };
+
     if (mode === 'edit') {
-      const found = findSourceMatches(doc.source, query, caseSensitive);
+      const { found, hit } = trim(findSourceMatches(doc.source, query, caseSensitive, limitNow()));
       setSourceMatches(found);
       setTextMatches([]);
+      setMatchCapReached(hit);
       keep(found.length);
       return;
     }
 
+    // Read and Split both search the *rendered* nodes for highlighting and
+    // navigation. Split also searches the source, because that is what Replace
+    // edits and what the spec defines it to count (§9): without it the Replace
+    // button in Split Mode was enabled over an empty match list and did nothing.
     const root = viewerElementRef.current?.querySelector('.markdown-body');
-    const found = root ? findTextMatches(root, query, caseSensitive) : [];
-    setTextMatches(found);
-    setSourceMatches([]);
-    keep(found.length);
+    const preview = trim(root ? findTextMatches(root, query, caseSensitive, limitNow()) : []);
+    setTextMatches(preview.found);
+
+    if (mode === 'split') {
+      // Comment text is editorial: the preview does not render it as searchable
+      // and README §Comments promises Read/Split skip it, so the source list has
+      // to skip it too or Split would count (and Replace would edit) text the
+      // preview never shows.
+      const comments = scanComments(doc.source).map((block) => [block.start, block.end] as const);
+      const inComment = (offset: number) =>
+        comments.some(([start, end]) => offset >= start && offset < end);
+      const source = trim(
+        findSourceMatches(doc.source, query, caseSensitive, limitNow()).filter(
+          (match) => !inComment(match.start),
+        ),
+      );
+      setSourceMatches(source.found);
+      setMatchCapReached(source.hit);
+      keep(source.found.length);
+    } else {
+      setSourceMatches([]);
+      setMatchCapReached(preview.hit);
+      keep(preview.found.length);
+    }
   }, [searchOpen, query, caseSensitive, mode, doc, render.output]);
 
   useEffect(() => {
@@ -577,7 +644,10 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
 
   const navigateMatch = useCallback(
     (delta: number) => {
-      const count = mode === 'edit' ? sourceMatches.length : textMatches.length;
+      // Split counts and navigates the source, like Edit Mode, because that is
+      // what `canReplace` edits and what §9 defines it to search. Read Mode has
+      // no source list, so it navigates rendered text.
+      const count = mode === 'read' ? textMatches.length : sourceMatches.length;
       if (count === 0) return;
 
       const next = (activeMatch + delta + count) % count;
@@ -589,10 +659,32 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
         return;
       }
 
+      if (mode === 'split') {
+        const match = sourceMatches[next];
+        if (match) editorRef.current?.selectRange(match.start, match.end);
+        // Mirror the match in the preview. One rendered node per source match is
+        // the normal case, so the same ordinal is the same occurrence; when the
+        // counts differ the source match has no rendered counterpart (it is in a
+        // comment, a link target, or markup), and the nearest enclosing heading
+        // is what §9 asks for instead.
+        if (textMatches.length === sourceMatches.length) {
+          const mirror = textMatches[next];
+          if (mirror) viewerRef.current?.scrollToElement(mirror.node.parentElement);
+          return;
+        }
+        if (match) {
+          const before = doc?.source.slice(0, match.start) ?? '';
+          const line = (before.match(/\n/g) ?? []).length + 1;
+          const anchor = [...headings].reverse().find((heading) => heading.line <= line);
+          if (anchor) viewerRef.current?.scrollToHeading(anchor.id);
+        }
+        return;
+      }
+
       const match = textMatches[next];
       if (match) viewerRef.current?.scrollToElement(match.node.parentElement);
     },
-    [activeMatch, mode, sourceMatches, textMatches],
+    [activeMatch, doc, headings, mode, sourceMatches, textMatches],
   );
 
   const closeSearch = useCallback(() => {
@@ -601,6 +693,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
     setQuery('');
     setTextMatches([]);
     setSourceMatches([]);
+    setMatchCapReached(false);
     highlighterRef.current?.clear();
   }, []);
 
@@ -608,6 +701,9 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
 
   const replaceCurrent = useCallback(() => {
     if (!doc || mode === 'read') return;
+    // The list is built for the same mode as the guard above: Edit and Split
+    // both populate `sourceMatches`, Read Mode leaves it empty and cannot reach
+    // this. An empty list therefore means "nothing to replace", not "stale".
     const match = sourceMatches[activeMatch];
     if (!match) return;
 
@@ -691,6 +787,10 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
     // it is a dependency of the native-menu effect, and rebuilding that effect
     // on every keystroke leaks a menu subscription per edit.
     const current = activeDocument(stateRef.current);
+    // The mode only picks the wording of one message, so it is read from the ref
+    // rather than depended on: a mode switch would otherwise rebuild this
+    // callback and re-subscribe the menu listener.
+    const currentMode = modeRef.current;
     if (!current) {
       setMessage('Open a document before adding a comment.');
       return;
@@ -707,7 +807,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
 
     if (!selection) {
       setMessage(
-        mode === 'read'
+        currentMode === 'read'
           ? 'Select text in the document first, then press Ctrl+Shift+M.'
           : 'Select the text to comment on first, then press Ctrl+Shift+M.',
       );
@@ -726,7 +826,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
       to: selection.to,
       target: anchorLabel(current.source, point.anchorEnd),
     });
-  }, [mode, sourceRangeForDomSelection]);
+  }, [sourceRangeForDomSelection]);
 
   const submitComment = useCallback(
     (comment: { header: string; body: string }) => {
@@ -1009,10 +1109,19 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
   const ensureOutput = useCallback(async (): Promise<{ current: DocState; output: RenderOutput } | null> => {
     const current = activeDocument(stateRef.current);
     if (!current) return null;
+    // Read the render through the ref so this callback is stable: it is a
+    // dependency of the native menu effect, and rebuilding that effect on every
+    // finished render re-subscribed the menu listener unnecessarily.
+    const latest = renderRef.current;
     // Export keeps remote images as remote references, so a tree built with them
     // blocked would silently degrade to placeholder text in the exported file.
-    const blockedRemote = (render.output?.placeholders.blockedRemoteImages ?? 0) > 0;
-    if (render.output && !blockedRemote) return { current, output: render.output };
+    const blockedRemote = (latest.output?.placeholders.blockedRemoteImages ?? 0) > 0;
+    // Edit Mode never re-renders, so the tree can belong to an older revision of
+    // the source. Trusting it exported the pre-edit document, so the source the
+    // render was built from has to be the current one as well.
+    const currentRender =
+      latest.output !== null && latest.renderedSource === current.source ? latest.output : null;
+    if (currentRender && !blockedRemote) return { current, output: currentRender };
 
     const renderer = rendererRef.current;
     if (!renderer) return null;
@@ -1032,7 +1141,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
       setMessage(`Render failed: ${describe(error)}`);
       return null;
     }
-  }, [platform, render.output]);
+  }, [platform]);
 
   const copyRenderedHtml = useCallback(async () => {
     const body = viewerElementRef.current?.querySelector('.markdown-body');
@@ -1237,7 +1346,26 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
       const path = entry.origin.path;
 
       const modifiedAt = await platform.modifiedTime(path);
-      if (modifiedAt === null || modifiedAt <= entry.diskModifiedAt) continue;
+      // Gone from disk. The buffer is kept: it may hold the only copy of unsaved
+      // edits, so the tab is marked rather than silently recreated.
+      if (modifiedAt === null) {
+        if (entry.status !== 'missing') {
+          dispatch({
+            type: 'status',
+            id: entry.id,
+            status: 'missing',
+            error: `${path} is no longer on disk. The text in this tab is kept until you save it.`,
+          });
+        }
+        continue;
+      }
+
+      // The file came back with the same mtime it had before it vanished, so
+      // there is nothing to reload — but the "missing" mark is now a lie.
+      if (entry.status === 'missing') {
+        dispatch({ type: 'status', id: entry.id, status: 'clean' });
+      }
+      if (modifiedAt <= entry.diskModifiedAt) continue;
 
       if (isDirty(entry)) {
         const reload = await platform.confirmAction(
@@ -1443,6 +1571,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
               query={query}
               caseSensitive={caseSensitive}
               matchCount={searchCount}
+              matchCapReached={matchCapReached}
               activeIndex={activeMatch}
               onQueryChange={setQuery}
               onToggleCase={() => setCaseSensitive((value) => !value)}
@@ -1461,7 +1590,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
 
         <StatusBar
           doc={doc}
-          stats={render.output?.stats ?? null}
+          stats={stats}
           mode={mode}
           rendering={render.rendering}
           zoom={zoom}

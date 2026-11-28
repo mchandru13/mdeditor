@@ -4,6 +4,8 @@ interface SearchBarProps {
   query: string;
   caseSensitive: boolean;
   matchCount: number;
+  /** True when the finder stopped at its cap, so the count is a lower bound. */
+  matchCapReached?: boolean;
   activeIndex: number;
   onQueryChange: (query: string) => void;
   onToggleCase: () => void;
@@ -26,6 +28,7 @@ export function SearchBar({
   query,
   caseSensitive,
   matchCount,
+  matchCapReached = false,
   activeIndex,
   onQueryChange,
   onToggleCase,
@@ -46,12 +49,17 @@ export function SearchBar({
     inputRef.current?.select();
   }, []);
 
+  // The finder stops at a cap by design, so beyond it the total is a lower
+  // bound and must be reported as one rather than as an exact count it never
+  // computed.
+  const total = matchCapReached ? `${matchCount}+` : String(matchCount);
+
   const status =
     query.length === 0
       ? ''
       : matchCount === 0
         ? 'No matches'
-        : `${activeIndex + 1} of ${matchCount}`;
+        : `${activeIndex + 1} of ${total}`;
 
   return (
     <div className="searchbar" role="search" aria-label="Search in document">

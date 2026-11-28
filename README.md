@@ -13,6 +13,7 @@ Every published build is a GitHub Release:
 
 | Release | Installer | Notes |
 |---|---|---|
+| [v1.1.3](https://github.com/mchandru13/mdeditor/releases/tag/v1.1.3) | `Markdown Editor_1.1.3_x64-setup.exe` | Reliability: File → New no longer duplicates documents, Replace works in Split Mode, search Enter cannot delete text, deleted files are marked missing, Export writes the current revision |
 | [v1.1.2](https://github.com/mchandru13/mdeditor/releases/tag/v1.1.2) | `Markdown Editor_1.1.2_x64-setup.exe` | Read/Split zoom (Ctrl++ / Ctrl+- / Ctrl+0), printing from Split Mode no longer includes the source editor, correct outline highlight while scrolling |
 | [v1.1.1](https://github.com/mchandru13/mdeditor/releases/tag/v1.1.1) | `Markdown Editor_1.1.1_x64-setup.exe` | Per-user install, no admin prompt; names Export PDF in the File menu and persists the sync-scroll toggle |
 
@@ -86,7 +87,7 @@ Two GitHub Actions workflows live in `.github/workflows/`:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 368 tests, production build, and `check:ui` in Edge — plus `cargo test` in a second job |
+| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 400 tests, production build, and `check:ui` in Edge — plus `cargo test` in a second job |
 | `Release` | a `v*` tag, or manual dispatch | builds the NSIS and MSI installers; on a tag, publishes them as a GitHub Release with checksums |
 
 A manual `Release` run builds the installers and keeps them as workflow artifacts without publishing, which is the way to test packaging changes.
@@ -207,9 +208,9 @@ Shortcuts are suppressed while a modal dialog has focus. In Edit Mode, `Ctrl+F` 
 
 ### Search
 
-Search is application-owned. In Read and Split modes it matches rendered text nodes and highlights them with the CSS Custom Highlight API (falling back to `<mark>` elements). In Edit Mode it searches the Markdown source and selects matches in the editor. Matching stops at 5,000 results; the count then reads `5000+` while navigation continues to work.
+Search is application-owned. In Read Mode it matches rendered text nodes and highlights them with the CSS Custom Highlight API (falling back to `<mark>` elements). In Edit and Split Mode it searches the Markdown source and selects matches in the editor; Split mirrors the match in the preview when it maps to rendered text, and otherwise scrolls to the nearest enclosing heading. Matching stops at 5,000 results; the count then reads `5000+` while navigation continues to work. Stepping through matches keeps the caret in the find field, so Enter cannot fall through to the editor.
 
-**Replace** (Ctrl+H, or Edit → Replace…) adds a second row with Replace and Replace All. Replacement edits the Markdown source, respects the case-sensitivity toggle, is undoable, and is disabled in Read Mode with a note pointing at Edit/Split — the preview itself is never mutated. The current match index is preserved while replacing, so repeated Replace walks the document.
+**Replace** (Ctrl+H, or Edit → Replace…) adds a second row with Replace and Replace All. Replacement edits the Markdown source, respects the case-sensitivity toggle, is undoable, and is disabled in Read Mode with a note pointing at Edit/Split — the preview itself is never mutated. The match list Replace edits is the source match list, so a document's comment text is not counted or replaced (see Comments). The current match index is preserved while replacing, so repeated Replace walks the document.
 
 ### Comments
 
@@ -268,7 +269,9 @@ and a blank line separates it from what follows.
 
 ### External changes
 
-Open files are checked for modification when the window regains focus. A clean tab reloads silently; a tab with unsaved edits asks before reloading, and choosing to keep the local copy suppresses the prompt until the file changes again. A file deleted while open is marked missing rather than recreated.
+Open files are checked for modification when the window regains focus. A clean tab reloads silently; a tab with unsaved edits asks before reloading, and choosing to keep the local copy suppresses the prompt until the file changes again. A file deleted while open is marked missing ("File missing" in the status bar) rather than recreated; its text is kept so unsaved edits are not lost, and the mark clears if the file comes back.
+
+Because Edit Mode never renders, the status-bar word and character counts are hidden there, rather than describing an older revision of the text. They return on switching back to Read or Split. Export HTML renders the current source itself, so it never writes a stale tree.
 
 ### Theming and printing
 
@@ -309,7 +312,7 @@ Key decisions:
 
 - **Markdown runs in a Web Worker.** `useDocumentRender` debounces the source (150 ms in Split Mode, 500 ms above 1 MB) and drops stale results by request id, so a slow render can never overwrite a newer one or leak into another tab. If the worker cannot start or crashes, rendering degrades to the main thread instead of leaving the preview blank; `tests/unit/renderClient.test.ts` covers that path.
 - **Two-stage rendering.** The pipeline emits HAST with placeholders for math and diagrams. Sanitization runs before any KaTeX or Mermaid rendering, and neither library ever receives document-supplied HTML.
-- **Bundle discipline.** Only 22 syntax-highlighting grammars are registered (instead of lowlight's common bundle), Mermaid and KaTeX are dynamic imports, and CodeMirror is lazy-loaded because Read Mode never needs it. Initial JS is 614 kB (195 kB gzip).
+- **Bundle discipline.** Only 22 syntax-highlighting grammars are registered (instead of lowlight's common bundle), Mermaid and KaTeX are dynamic imports, and CodeMirror is lazy-loaded because Read Mode never needs it. Initial JS is 639 kB (203 kB gzip).
 - **Rust owns durability.** `settings.json` is written atomically in the app data directory, corrupted files are backed up as `settings.corrupt-<timestamp>.json`, and a file whose version this build does not understand is left untouched on disk: the app starts from defaults and does not overwrite it.
 - **Encoding fidelity.** Files are read as UTF-8; a BOM is detected and restored on save, and the dominant newline style is preserved per document. Round-trip behaviour is covered by Rust and TypeScript tests.
 - **Large documents.** Parsing is chunked above 64 KB (see Performance). Preview stops auto-rendering above 2 MB, Mermaid and KaTeX are disabled above 1 MB, and files over 20 MB are refused.
@@ -346,7 +349,7 @@ These fixtures are deliberately dense: roughly 340 code fences, 340 Mermaid bloc
 
 ### What the numbers mean
 
-- **The 300 ms target for 200 KB is still not met** — the pipeline takes ~491 ms, down from ~614 ms after three changes: post-processing (resource rewriting, heading ids, statistics) now runs as one traversal instead of four (−~100 ms), only 22 grammars are registered for highlighting instead of lowlight's common bundle, and the editor is lazy-loaded so initial JS dropped from 1,136 kB (376 kB gzip) to 614 kB (195 kB gzip). Parsing alone is ~315 ms, which is micromark's throughput on this machine; closing the remaining gap would need incremental parsing across edits.
+- **The 300 ms target for 200 KB is still not met** — the pipeline takes ~491 ms, down from ~614 ms after three changes: post-processing (resource rewriting, heading ids, statistics) now runs as one traversal instead of four (−~100 ms), only 22 grammars are registered for highlighting instead of lowlight's common bundle, and the editor is lazy-loaded so initial JS dropped from 1,136 kB (376 kB gzip) to 639 kB (203 kB gzip). Parsing alone is ~315 ms, which is micromark's throughput on this machine; closing the remaining gap would need incremental parsing across edits.
 - **Micromark is superlinear in block containers.** A 256 KB file of blockquotes takes ~8.7 s unchunked versus ~0.9 s in 32 KB chunks (0.4 s at 64 KB). The pipeline therefore parses documents above 64 KB in 16 KB chunks at blank-line boundaries. Lists and blockquotes are never split (asserted in `tests/unit/chunking.test.ts`), and reference/footnote definitions are copied into every chunk so links still resolve across boundaries. Chunking cut the 5 MB case from 229 s to 24 s.
 - **Large documents are gated, not silently slow.** Above 2 MB the preview is paused with a "Render preview" button; above 1 MB highlighting, math and diagrams are replaced by plain placeholders; above 20 MB the file is refused.
 
@@ -363,7 +366,7 @@ Lighthouse cannot interact with the application, so this measures the **empty wo
 ## Testing
 
 ```bash
-npm test        # 368 tests (Vitest + React Testing Library, jsdom)
+npm test        # 400 tests (Vitest + React Testing Library, jsdom)
 npm run test:rust  # 43 tests (cargo test)
 ```
 
@@ -371,9 +374,9 @@ Coverage:
 
 - **Markdown pipeline:** GFM tables, task lists, strikethrough, footnotes, nested lists, autolinks, headings and duplicate slugs, math and Mermaid placeholders, highlighting, resource resolution, chunking equivalence and slug uniqueness across chunks.
 - **Security:** the adversarial corpus described above, sanitizer schema assertions, Mermaid SVG validation, exported HTML inertness and local-path scrubbing.
-- **Search:** match counting, case sensitivity, per-mode matching, skipping diagrams and scripts, highlight/clear behaviour without markup injection.
-- **State:** per-tab independence, dirty derivation, close-neighbour selection, restore and persistence guards (corrupt settings, unknown versions, oversized recovery data, quota failures).
-- **Integration:** mode switching and layout, unsaved edits surviving every transition, tab independence, save and failed save, search navigation, remote URL validation and fetch errors, keyboard shortcuts, ARIA roles and tab focus movement.
+- **Search:** match counting, case sensitivity, per-mode matching, the `5000+` cap, skipping diagrams, scripts and comments, navigation that does not move the caret out of the find field, highlight/clear behaviour without markup injection.
+- **State:** per-tab independence, dirty derivation, close-neighbour selection, restore and persistence guards (corrupt settings, unknown versions, oversized recovery data, quota failures), the missing-file mark on a tab whose file disappears, and platform subscriptions that can be cancelled before they finish registering.
+- **Integration:** mode switching and layout, unsaved edits surviving every transition, tab independence, save and failed save, Save As granting the asset scope, export using the current source, search navigation and replace in Edit and Split, one action per native menu click, remote URL validation and fetch errors, keyboard shortcuts, ARIA roles and tab focus movement.
 
 **Still manual:** opening files through the native picker, dragging files in from Explorer, the print dialog output, and visual/design judgement. Everything else listed above is automated, including rendering inside the packaged application.
 
@@ -426,22 +429,22 @@ MDEDITOR_EXE="$LOCALAPPDATA/Markdown Editor/mdeditor.exe" npm run check:e2e
 
 Everything below was executed on the reference machine (11th Gen Intel Core i5-11320H, 16 GB RAM, Windows, Node 24.13.0, Rust 1.100.0).
 
-The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:ui` 24/24. The table below is 1.1.2: 368 Vitest tests, 43 Rust tests and `check:ui` 30/30.
+The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:ui` 24/24. The table below is 1.1.3, which fixes the defects listed in ROADMAP: 400 Vitest tests, 43 Rust tests, and all four packaged checks re-run against an installed build.
 
 | Check | Command | Result |
 |---|---|---|
 | Type checking | `npm run typecheck` | passed, no diagnostics |
 | Linting | `npm run lint` | passed, 0 errors, 0 warnings |
 | Frontend production build | `npm run build` | passed; largest lazy chunks are Mermaid (~1.5 MB) and KaTeX fonts (~380 kB), both loaded on demand |
-| Unit and integration tests | `npm test` | 368 passed |
+| Unit and integration tests | `npm test` | 400 passed |
 | Native tests | `npm run test:rust` | 43 passed |
 | File association | double-click a `.md` in Explorer | launches the app with that file; second file forwards to the running window (verified: 1 process, tab added) |
-| Browser rendering check | `npm run check:ui` | 30/30 assertions passed against the production bundle, including replace-all, document zoom and the print output |
-| Packaged app rendering check | `npm run check:app` | 11/11 assertions passed inside WebView2, including a restored local-file tab and a long document path that must not push the zoom controls off the status bar |
+| Browser rendering check | `npm run check:ui` | 30/30 assertions against the production bundle, including replace-all, document zoom and the print output |
+| Packaged app rendering check | `npm run check:app` | 10 passed, 1 skipped, 0 failed inside WebView2 (the skip is the restored-local-file assertion, because the session held no file tab at the time); includes the long document path that must not push the zoom controls off the status bar |
 | End-to-end session | `npm run check:e2e` | 20/20: open via `--file`, render, edit, replace, save to disk, external reload, add a comment by keyboard, confirm it renders and is written to the file, undo it, copy HTML, zoom with `Ctrl+=` and reset with `Ctrl+0` in real WebView2 (the brand must not scale, so it is the document and not the window), mode switch |
-| Security check | `npm run check:security` | 13/13: Mermaid link cannot navigate the webview, remote images are not fetched until opt-in, hostile Markdown stays inert, only canonical comment blocks are tagged (a comment cannot hide real content or reach the outline), the window still closes |
-| Native menu check | `npm run check:menu` | File/Edit/View/Help present in the packaged window (UI Automation); the File submenu offers **Print / Export PDF…** and still has Export HTML; the Edit submenu contains **Add Comment…** and its native accelerator reads `Ctrl+Shift+M`. Item invocation is not automatable from this session; dispatch is covered by the menu-command tests. Last passed 5/5 on 1.1.1; not re-run on this build, because UI Automation hung expanding a submenu and had to be killed. The zoom commands' presence in the View menu is covered by `cargo test menu::`. |
-| Desktop release build | `npm run tauri:build` | passed; NSIS and MSI installers produced |
+| Security check | `npm run check:security` | 13/13: Mermaid link cannot navigate the webview, remote images are not fetched until opt-in, hostile Markdown stays inert, only canonical comment blocks are tagged (a comment cannot hide real content or reach the outline), the window still closes. Settings are restored afterwards |
+| Native menu check | `npm run check:menu` | File/Edit/View/Help present in the packaged window (UI Automation); the File submenu offers **Print / Export PDF…** and still has Export HTML; the Edit submenu contains **Add Comment…** and its native accelerator reads `Ctrl+Shift+M`. Item invocation is not automatable from this session; dispatch is covered by the menu-command tests and by driving the same IPC event over CDP, which is how the one-document-per-click fix was verified. Last passed 5/5 on 1.1.1; not re-run on this build, because UI Automation hung expanding a submenu and had to be killed. The zoom commands' presence in the View menu is covered by `cargo test menu::`. |
+| Desktop release build | `npm run tauri:build` | passed; NSIS and MSI installers produced, then installed per-user over the previous build |
 | Packaged app boot | run `src-tauri/target/release/mdeditor.exe` | process stayed alive, React mounted, and `%APPDATA%\com.rea.mdeditor\settings.json` was written through IPC with the expected defaults |
 | Benchmark | `npm run bench` | see Performance: 200 KB in ~491 ms of pipeline time, 5 MB in ~24 s |
 | Lighthouse (production bundle) | `npx lighthouse http://localhost:4173` | performance 97 on the empty shell (see the caveat in Performance) |

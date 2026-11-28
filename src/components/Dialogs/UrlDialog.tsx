@@ -13,16 +13,25 @@ export function UrlDialog({ onCancel, onOpen, error, busy }: UrlDialogProps) {
   const [localError, setLocalError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  // Kept in a ref so a re-render of App cannot re-run the focus effect below:
+  // `onCancel` is a fresh arrow on every render, so depending on it made the
+  // effect tear down and re-run, moving focus out of the field the user was
+  // typing in and restoring it to the opener.
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
   const titleId = useId();
 
   useEffect(() => {
-    inputRef.current?.focus();
+    // Captured *before* focus moves: reading it afterwards would store the
+    // input the effect just focused, and closing the dialog would then return
+    // focus to a removed element instead of where the user was.
     const previous = document.activeElement as HTMLElement | null;
+    inputRef.current?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onCancel();
+        cancelRef.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -50,7 +59,7 @@ export function UrlDialog({ onCancel, onOpen, error, busy }: UrlDialogProps) {
       window.removeEventListener('keydown', onKeyDown);
       previous?.focus();
     };
-  }, [onCancel]);
+  }, []);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();

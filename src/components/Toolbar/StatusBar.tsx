@@ -26,13 +26,26 @@ export function StatusBar({
   onZoomOut,
   onZoomReset,
 }: StatusBarProps) {
+  // `status` is the file's relationship to disk (README §External changes); the
+  // dirty flag is the buffer's relationship to `savedSource`. They answer
+  // different questions, so a missing file must not be reported as "Saved".
+  const statusLabel = !doc
+    ? 'No document'
+    : doc.status === 'missing'
+      ? 'File missing'
+      : doc.status === 'error'
+        ? 'Unavailable'
+        : isDirty(doc)
+          ? 'Modified'
+          : 'Saved';
+
   // Deliberately not a live region: it now holds interactive controls, and the
   // statistics change on every keystroke, so announcing the whole bar would be
   // noise. Transient messages use the `.notice` banner, which is announced.
   return (
     <div className="statusbar">
-      <span className="statusbar-item">
-        {doc ? (isDirty(doc) ? 'Modified' : 'Saved') : 'No document'}
+      <span className="statusbar-item" title={doc?.error}>
+        {statusLabel}
       </span>
 
       {doc?.origin?.kind === 'file' ? (

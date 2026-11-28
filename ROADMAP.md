@@ -1,22 +1,64 @@
 # Roadmap
 
-Remaining work after Markdown Editor 1.1.2. Nothing here blocks normal use: the
+Remaining work after Markdown Editor 1.1.3. Nothing here blocks normal use: the
 application builds, runs and passes its automated checks. Items are grouped by
 whether they are defects, deliberate limits, or enhancements that were considered
 and consciously deferred.
 
-Current state: 368 TypeScript tests and 43 Rust tests pass (2026-11-22). Four of
-the five packaged-app checks were re-run on this build: `check:ui` 30/30,
-`check:app` 11/11, `check:e2e` 20/20 and `check:security` 13/13. `check:menu`
+Current state: 400 TypeScript tests and 43 Rust tests pass. All four automatable
+packaged-app checks were re-run against the newly installed build, not just the
+bundle in this checkout: `check:ui` 30/30, `check:app` 10 passed and 1 skipped
+(no file tab in the session to restore), `check:e2e` 20/20 and `check:security`
+13/13 — the security check restores `settings.json` afterwards. A real-Chromium
+probe also confirmed single Replace in Split Mode, match stepping that does not
+edit the document, and exactly one document per File → New click. `check:menu`
 could not be re-run — UI Automation hung expanding a submenu and the process had
 to be killed — and last passed 5/5 on 1.1.1. File associations for `.md` and
 `.markdown` are registered by the installer and verified by double-click and
 second-instance forwarding.
 
-1.1.2 adds document zoom to Read and Split Mode (Ctrl++ / Ctrl+-, Ctrl+0, the
-status-bar stepper and three View commands), fixes printing from Split Mode
-including the source editor's gutter and raw Markdown above the document, fixes
-the outline highlight after scrolling, and stops a long path from pushing the
+1.1.3 is a reliability release; every item was a defect reproduced in the
+packaged application:
+
+- **One File → New click could create several documents** (two, then four, then
+  more — the count multiplied with every click). The native menu subscription was
+  registered through Tauri's asynchronous `listen()`, and the platform's
+  unsubscribe only called the not-yet-assigned function, so a teardown before the
+  promise resolved leaked the listener permanently. The menu effect also re-ran
+  on every completed preview render and on every trip in or out of Edit Mode,
+  because its handlers depended on `render.output`, `zoomEnabled` and the current
+  mode. Both are fixed: unsubscribing is honoured even when it arrives before
+  registration, and the subscription is now registered exactly once.
+- **Single Replace did nothing in Split Mode.** Replace was enabled in Split but
+  only Edit Mode built the source match list, so the button sat over an empty
+  list while Replace All worked. Split now searches the source, as spec §9
+  defines it, and skips comment text to match README §Comments.
+- **Enter while searching could delete text.** Stepping to a match moved focus
+  into CodeMirror, so the next Enter — the documented "next match" key — was
+  delivered to the editor and replaced the selected match with a newline.
+- **A file deleted while open still showed "Saved".** The tab was never marked,
+  because the deleted-file branch skipped without dispatching, and no component
+  read `doc.status` anyway. The status bar now shows "File missing" and clears it
+  if the file returns.
+- **Export HTML and the word count could describe an older revision.** Edit Mode
+  never re-renders, and both read the last preview tree; Export now renders the
+  current source instead of trusting a superseded render, and the statistics are
+  hidden in Edit Mode, where they can never catch up.
+- **`parentDir` returned `C:` for `C:\notes.md`**, which scopes the asset protocol
+  to the process's current directory on that drive rather than the drive root, so
+  a document at a drive root resolved sibling images from the wrong folder.
+- **Save As never granted the asset scope** for the destination folder, so
+  relative images broke after saving into a new directory.
+- **The `5000+` match count was never shown**, although the finder stops at 5000
+  and the README promised it.
+- **`UrlDialog` restored focus to its own input**, because it captured
+  `document.activeElement` after focusing the field, and re-ran its focus effect
+  on every parent render.
+
+1.1.2 added document zoom to Read and Split Mode (Ctrl++ / Ctrl+-, Ctrl+0, the
+status-bar stepper and three View commands), fixed printing from Split Mode
+including the source editor's gutter and raw Markdown above the document, fixed
+the outline highlight after scrolling, and stopped a long path from pushing the
 zoom controls off the status bar. 1.1.1 names Export PDF in the File menu,
 persists the sync-scroll toggle and makes the menu check read the File submenu. 1.1.0 adds comments stored in the document, with editing and removal from the
 Edit menu and from a right-click on a rendered comment. It also fixes three ways
@@ -140,8 +182,8 @@ trade-off, so each needs an explicit decision.
 |---|---|---|
 | 200 KB document pipeline is ~491 ms against a 300 ms target | Parsing alone is ~315 ms (micromark throughput on the reference machine); the rest is highlighting and post-processing | Incremental parsing across edits, or a second parser. Large work, uncertain payoff. |
 | Lighthouse 97 measures the empty shell | Lighthouse cannot drive the clipboard flow into a populated document, and the desktop build is not served over a URL | A scripted Lighthouse run with a pre-seeded document, or dropping the metric |
-| External changes detected on window focus, not by a filesystem watcher | No extra dependency, no idle CPU or handle per open file | `notify` crate in Rust with a debounced event stream and per-document debouncing |
-| Replace edits the source and is disabled in Read Mode | The preview is derived; rewriting it would break what "Read Mode" means | Not recommended |
+| External changes detected on window focus, not by a filesystem watcher | No extra dependency, no idle CPU or handle per open file. A file deleted while unfocused is noticed on the next focus change, not instantly | `notify` crate in Rust with a debounced event stream and per-document debouncing |
+| Replace edits the source and is disabled in Read Mode | The preview is derived; rewriting it would break what "Read Mode" means. It searches the source in Edit and Split, skipping comment text | Not recommended |
 | Chunked parsing replicates reference definitions into each chunk | Keeps links working across boundaries; costs a little extra parse work on definition-heavy files | A two-pass parse that resolves definitions globally before rendering |
 | Tabs are capped at 50 with a confirmation prompt | Prevents unbounded session files and memory growth | Raise or remove the limit; check session size and restore time |
 | Comments are block-form only, one blockquote after the annotated paragraph | Inline markers such as `{==text==}{>>note<<}` do not survive the Markdown parser: a note containing `$`, `*`, `[` or `|` degrades to literal text, so it would silently break for exactly the notes worth writing | A custom remark plugin with a dedicated inline node type, plus formatting, escaping and sanitizer work |

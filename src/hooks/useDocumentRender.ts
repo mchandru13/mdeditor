@@ -37,6 +37,13 @@ export interface DocumentRender {
   output: RenderOutput | null;
   error: string | null;
   rendering: boolean;
+  /**
+   * Source text `output` was built from, or null when there is no output. The
+   * active document may have been edited since (Edit Mode never re-renders), so
+   * anything that must describe the *current* document — export, statistics —
+   * has to compare this against `doc.source` instead of assuming they agree.
+   */
+  renderedSource: string | null;
   /** True when the document is too large to preview automatically. */
   requiresManualRender: boolean;
   renderNow: () => void;
@@ -163,6 +170,8 @@ export function useDocumentRender(
     output: state.docId === doc?.id ? state.output : null,
     error: state.docId === doc?.id ? state.error : null,
     rendering,
+    // Only meaningful when it is this document's render, matching `output`.
+    renderedSource: state.docId === doc?.id && state.output ? state.source : null,
     requiresManualRender,
     renderNow: () => {
       if (doc) setManualDocId(doc.id);

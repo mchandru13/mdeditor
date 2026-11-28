@@ -311,6 +311,26 @@ describe('search', () => {
     });
   });
 
+  it('keeps typing in the search field while stepping through matches', async () => {
+    // Navigation used to focus the editor to show the match. The caret then sat
+    // in CodeMirror, so the next Enter — the documented "next match" key — was
+    // delivered to the editor and inserted a newline over the selected match,
+    // deleting it. Stepping must not move focus out of the field.
+    await openFromClipboard('alpha alpha beta\n');
+
+    fireEvent.keyDown(window, { key: 'f', ctrlKey: true });
+    const input = await screen.findByLabelText('Search text');
+    fireEvent.change(input, { target: { value: 'alpha' } });
+    await waitFor(() => expect(screen.getByText('1 of 2')).toBeInTheDocument());
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(screen.getByText('2 of 2')).toBeInTheDocument());
+
+    // The field is still the focused element, and the document is untouched.
+    expect(document.activeElement).toBe(input);
+    expect(screen.getByLabelText('Markdown source editor')).toHaveValue('alpha alpha beta\n');
+  });
+
   it('searches the source in Edit Mode', async () => {
     await openFromClipboard('# Title\n\nneedle here\nneedle again\n');
     fireEvent.keyDown(window, { key: 'f', ctrlKey: true });
@@ -1451,5 +1471,247 @@ describe('document zoom', () => {
     await waitFor(() => expect(platform.copied).toHaveLength(1));
     // The article's style is on the wrapper, and the export copies its children.
     expect(platform.copied[0]).not.toContain('zoom');
+  });
+});
+
+/**
+ * Replace is offered in Read *and* Split Mode (`canReplace` is `mode !== 'read'`),
+ * but only Edit Mode ever populated the source match list. In Split Mode the
+ * button was therefore enabled, reported a match count, and did nothing, while
+ * Replace All worked — the worst possible pair of behaviours.
+ */
+describe('replace in split mode', () => {
+  async function openSplit(markdown: string) {
+    const result = renderApp({ clipboard: markdown }, 'split');
+    fireEvent.click(await screen.findByRole('button', { name: 'From clipboard' }));
+    await screen.findByRole('tab', { name: /Pasted document/ });
+    await screen.findByRole('article', { name: 'Document preview' });
+    return result;
+  }
+
+  it('replaces the current match from the preview side', async () => {
+    await openSplit('alpha alpha\n');
+
+    fireEvent.keyDown(window, { key: 'h', ctrlKey: true });
+    fireEvent.change(await screen.findByLabelText('Search text'), {
+      target: { value: 'alpha' },
+    });
+    fireEvent.change(screen.getByLabelText('Replace with'), { target: { value: 'beta' } });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Replace$/ }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Markdown source editor')).toHaveValue('beta alpha\n');
+    });
+  });
+
+  it('counts the source, which is what Replace edits', async () => {
+    // Split searches the source (spec §9) so the count and the edit agree. This
+    // document hides one `alpha` behind inline markup: the preview shows two,
+    // and the source has two as well — the point is that the count comes from
+    // the same list Replace splices.
+    await openSplit('alpha **alpha** tail\n');
+
+    fireEvent.keyDown(window, { key: 'h', ctrlKey: true });
+    fireEvent.change(await screen.findByLabelText('Search text'), {
+      target: { value: 'alpha' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('1 of 2')).toBeInTheDocument();
+    });
+  });
+
+  it('does not count or replace text inside a comment', async () => {
+    // README §Comments: comments are skipped by search in Read/Split Mode.
+    // Counting them here also made single Replace edit editorial text the
+    // preview never showed.
+    await openSplit('# Title\n\nalpha prose\n\n> [!comment] note\n>\n> alpha editorial\n');
+
+    fireEvent.keyDown(window, { key: 'h', ctrlKey: true });
+    fireEvent.change(await screen.findByLabelText('Search text'), {
+      target: { value: 'alpha' },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('1 of 1')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('Replace with'), { target: { value: 'OMEGA' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Replace$/ }));
+
+    await waitFor(() => {
+      const value = screen.getByLabelText('Markdown source editor');
+      expect(value).toHaveValue('# Title\n\nOMEGA prose\n\n> [!comment] note\n>\n> alpha editorial\n');
+    });
+  });
+
+  it('steps through every counted match when the preview shows fewer', async () => {
+    // The count and the navigation have to agree. A link's destination is in the
+    // source but is not rendered text, so the source has two matches and the
+    // preview one: "2 of 2" must still be reachable, and the preview follows the
+    // nearest enclosing heading there (spec §9).
+    await openSplit('# Title\n\nsee [alpha](https://example.com/alpha)\n');
+
+    fireEvent.keyDown(window, { key: 'f', ctrlKey: true });
+    const input = await screen.findByLabelText('Search text');
+    fireEvent.change(input, { target: { value: 'alpha' } });
+
+    await waitFor(() => {
+      expect(screen.getByText('1 of 2')).toBeInTheDocument();
+    });
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => {
+      expect(screen.getByText('2 of 2')).toBeInTheDocument();
+    });
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => {
+      expect(screen.getByText('1 of 2')).toBeInTheDocument();
+    });
+  });
+});
+
+/**
+ * A tab whose file was deleted while open is marked `missing` in state, but
+ * nothing rendered that status: the status bar kept saying "Saved" and the
+ * preview kept showing text that no longer had a file behind it. The README
+ * claims such a file "is marked missing rather than recreated", so this is a
+ * documented behaviour that was not reachable.
+ */
+describe('document status', () => {
+  it('marks a file deleted while open instead of claiming it is saved', async () => {
+    const { platform } = renderApp({
+      files: { 'C:\\docs\\gone.md': '# Here\n' },
+      clipboard: '',
+    });
+
+    await act(async () => {
+      platform.dragDrop(['C:\\docs\\gone.md']);
+    });
+    await screen.findByRole('tab', { name: /gone\.md/ });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+
+    platform.files.delete('C:\\docs\\gone.md');
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+
+    expect(await screen.findByText(/missing/i)).toBeInTheDocument();
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  it('clears the mark when the file is put back', async () => {
+    // The mark is a claim about disk; it must not outlive the condition, or a
+    // restored file stays labelled missing until the app restarts.
+    const { platform } = renderApp({ files: { 'C:\\docs\\back.md': '# Here\n' } });
+
+    await act(async () => {
+      platform.dragDrop(['C:\\docs\\back.md']);
+    });
+    await screen.findByRole('tab', { name: /back\.md/ });
+
+    platform.files.delete('C:\\docs\\back.md');
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(await screen.findByText('File missing')).toBeInTheDocument();
+
+    platform.files.set('C:\\docs\\back.md', '# Here\n');
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument());
+  });
+});
+
+/**
+ * Editing in Edit Mode never re-renders — that is the point of Edit Mode — but
+ * Export HTML and the status-bar statistics still read the last render. After a
+ * save-and-edit sequence they described an older document, and Export wrote it.
+ */
+describe('stale render after editing in edit mode', () => {
+  it('exports the current source, not the last preview', async () => {
+    const { platform } = renderApp(
+      {
+        files: { 'C:\\docs\\live.md': '# Original\n\nold body\n' },
+        savePath: 'C:\\out\\live.html',
+      },
+      'read',
+    );
+
+    await act(async () => {
+      platform.dragDrop(['C:\\docs\\live.md']);
+    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole('heading', { name: 'Original' })).toBeInTheDocument();
+      },
+      { timeout: 10000 },
+    );
+
+    // Edit without returning to a preview: the render is now superseded.
+    fireEvent.keyDown(window, { key: '2', ctrlKey: true });
+    fireEvent.change(await screen.findByLabelText('Markdown source editor'), {
+      target: { value: '# Revised\n\nnew body\n' },
+    });
+
+    await act(async () => {
+      platform.emitMenu('file.exportHtml');
+    });
+
+    await waitFor(
+      () => {
+        expect(platform.files.get('C:\\out\\live.html')).toContain('Revised');
+      },
+      { timeout: 10000 },
+    );
+    expect(platform.files.get('C:\\out\\live.html')).not.toContain('Original');
+  });
+});
+
+/**
+ * Save As may land the document in a folder the webview has never been granted
+ * the asset protocol for, so a relative image that rendered before the Save As
+ * silently disappears afterwards.
+ */
+describe('save as grants the asset scope', () => {
+  it('allows the destination folder so relative images keep resolving', async () => {
+    const { platform } = renderApp({
+      clipboard: '# Pic\n\n![pic](photo.png)\n',
+      savePath: 'D:\\pictures\\note.md',
+    });
+    const allowed: string[] = [];
+    const original = platform.allowAssetDir.bind(platform);
+    platform.allowAssetDir = async (dir: string) => {
+      allowed.push(dir);
+      await original(dir);
+    };
+
+    fireEvent.click(await screen.findByRole('button', { name: 'From clipboard' }));
+    await screen.findByRole('tab', { name: /Pasted document/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(platform.files.get('D:\\pictures\\note.md')).toContain('# Pic'));
+    expect(allowed).toContain('D:\\pictures');
+  });
+});
+
+/**
+ * At the end of the match list the search bar must say so. The finder stops at
+ * 5000 results by design, and the count has to admit that rather than claim an
+ * exact total it never computed.
+ */
+describe('search match cap', () => {
+  it('reports 5000+ when the finder stopped at its limit', async () => {
+    await openFromClipboard('x '.repeat(5100));
+
+    fireEvent.keyDown(window, { key: 'f', ctrlKey: true });
+    fireEvent.change(await screen.findByLabelText('Search text'), { target: { value: 'x' } });
+
+    await waitFor(() => {
+      expect(screen.getByText(/5000\+/)).toBeInTheDocument();
+    });
   });
 });

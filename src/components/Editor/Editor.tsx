@@ -220,7 +220,11 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
         selection: { anchor: Math.min(start, length), head: Math.min(end, length) },
         scrollIntoView: true,
       });
-      view.focus();
+      // Deliberately does not call `focus()`. Search navigation uses this while
+      // the caret is in the find field: moving focus into the editor left the
+      // next Enter to be delivered to CodeMirror, which inserted a newline over
+      // the selected match. `drawSelection` paints the range anyway, so the
+      // match is still visible with the field focused.
     },
     getSelection() {
       const view = viewRef.current;
