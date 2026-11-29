@@ -72,12 +72,12 @@ Key files: `src/lib/page.ts` (geometry, pure), `src/components/Toolbar/PageContr
 `src/components/Viewer/Viewer.tsx` (measures pane via ResizeObserver, writes the
 sheet inline), `src/lib/exportHtml.ts` (`pageContentChars`), `src/styles/{tokens,viewer,print,app}.css`.
 
-## Linux packaging (works on Ubuntu; no RPM)
+## Linux packaging (done: Ubuntu only)
 
-Decision as written was **Ubuntu 22.04/24.04 + EL9**; EL9 turned out to be
-impossible for a packaged build (see below and §4a.3). Full detail in
-`ROADMAP.md` §4a. What is done (`295df0b`, `c8708f1`, `8b1efb1`, `b3e49cb`,
-`34dd39b`, `5bf9dbb`):
+**Support decision, 2026-11-29:** Ubuntu 22.04/24.04 and Debian 12. The RHEL
+family (RHEL 7/8/9, Rocky, Alma, Oracle) is **dropped**; so are Flatpak and a
+portable tarball. Full detail in `ROADMAP.md` §4a, decisions in §4a.4/§4a.5.
+What is done (`295df0b`, `c8708f1`, `8b1efb1`, `b3e49cb`, `34dd39b`, `5bf9dbb`):
 
 - **`assetOrigin()` fixed.** It was wrong for Linux — Tauri uses
   `http://asset.localhost` on Windows/Android only (`tauri/src/protocol/mod.rs`),
@@ -101,13 +101,14 @@ impossible for a packaged build (see below and §4a.3). Full detail in
 at `asset://localhost/…` and WebKitGTK decoded it. So the `assetOrigin()` fix is
 confirmed in the environment it was written for.
 
-**What has not.** There is **no `.rpm` and no way to build one on EL9**: RHEL 9
-packages WebKitGTK 4.0 (`webkit2gtk3`), and Tauri 2 needs the 4.1 ABI —
-`webkit2gtk-sys` probes `webkit2gtk-4.1` via pkg-config and cannot link 4.0.
-`dnf provides '*/libwebkit2gtk-4.1.so*'` finds nothing with AppStream, CRB and
-EPEL enabled. The RPM matrix entry was removed rather than left failing; §4a.3
-has the evidence. **So the "Ubuntu + EL9" decision no longer holds for EL9** and
-needs a product decision (drop EL9, or reach it by Flatpak).
+**RHEL is dropped — decided 2026-11-29.** EL9 has no WebKitGTK 4.1 (`dnf provides
+'*/libwebkit2gtk-4.1.so*'` finds nothing; the newest is `webkit2gtk3` 2.54.3,
+which despite the version is the 4.0 ABI), and `webkit2gtk-sys 2.0.2` probes for
+`webkit2gtk-4.1` by name, so no `.rpm` can be built. Reaching the RHEL family
+would have needed a Flatpak or an EL8 baseline; both were judged not worth it, and
+**a portable tarball would not have helped either** — unpacking supplies no shared
+library. So there is now: no `.rpm`, no Flatpak, no tarball. Ubuntu 22.04/24.04 and
+Debian 12 only. §4a.4 and §4a.5 record the decision.
 
 The installed-package check is green in CI. `apt install` works, the package
 installs as `markdown-editor` to `/usr/bin/mdeditor`, the desktop entry declares
@@ -120,10 +121,10 @@ had listed as uncheckable: the CSS Custom Highlight API is present **and used**
 `overflow: clip` — `scrollTop = 500` leaves it at 0, so the 1.1.4 scroll bug does
 not recur on Linux.
 
-**Next, in order:** decide the EL9 question (drop it, or reach the RHEL family by
-Flatpak — §4a.4); then, if the RHEL family still matters, build the Flatpak, which
-is now the only remaining packaging work. Its open question is the sandbox versus
-the asset protocol (§4a.6).
+**Next, in order:** nothing in packaging — Linux is finished for Ubuntu. Ship
+1.1.5 (bump the three version files, tag, push) so the `.deb` goes out with the
+Windows installers. Then return to the Windows backlog in `ROADMAP.md` §5: the
+native dialogs by hand (§3), keyboard tab reordering (§1.3).
 
 ## Hard-won context worth not rediscovering
 

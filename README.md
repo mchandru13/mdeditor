@@ -84,7 +84,11 @@ Linux gets a `.deb`, declared in `src-tauri/tauri.linux.conf.json` so the shared
 |---|---|---|
 | `.deb` | `ubuntu:22.04` | Ubuntu 22.04 and 24.04, Debian 12 |
 
-**There is no `.rpm`.** RHEL 9 and its rebuilds package WebKitGTK **4.0** (`webkit2gtk3`), while Tauri 2 requires the **4.1** ABI — `webkit2gtk-sys` probes for `webkit2gtk-4.1` through `pkg-config` and cannot link against 4.0. `dnf provides '*/libwebkit2gtk-4.1.so*'` returns nothing on EL9 with AppStream, CRB and EPEL enabled, so no RPM can be built there. That was discovered by attempting the build, not by reading documentation; `ROADMAP.md` §4a.3 records it. Flatpak is the intended route for the RHEL family and is not built yet. AppImage is deliberately not offered (it bundles neither glibc nor WebKitGTK, so it fails confusingly on an older host).
+**There is no `.rpm`.** RHEL 9 and its rebuilds package WebKitGTK **4.0** (`webkit2gtk3`), while Tauri 2 requires the **4.1** ABI — `webkit2gtk-sys` probes for `webkit2gtk-4.1` through `pkg-config` and cannot link against 4.0. `dnf provides '*/libwebkit2gtk-4.1.so*'` returns nothing on EL9 with AppStream, CRB and EPEL enabled, so no RPM can be built there. That was discovered by attempting the build, not by reading documentation; `ROADMAP.md` §4a.3 records it.
+
+**The RHEL family is not supported, by decision.** Reaching it would have meant a Flatpak manifest or a second build baseline on EL8, and neither is justified by demand; `ROADMAP.md` §4a.4 records the reasoning. A portable tarball would not help either — unpacking does not supply the missing WebKitGTK 4.1 library. AppImage is likewise not offered (it bundles neither glibc nor WebKitGTK, so it fails confusingly on an older host).
+
+In short: **Ubuntu 22.04/24.04 and Debian 12 install the `.deb`; everything else on Linux is unsupported.**
 
 To build a package locally, use the matching container — for example `docker run --rm -v "$PWD:/w" -w /w ubuntu:22.04` with the prerequisites listed in `ROADMAP.md` §4a.2.
 

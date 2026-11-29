@@ -72,7 +72,7 @@ Still the reason to upgrade if you are on an older version:
 
 - Ubuntu 22.04 or 24.04, or Debian 12.
 - `libwebkit2gtk-4.1` and GTK 3, both pulled in by the package's declared dependencies.
-- **No RPM yet.** RHEL 9 and its rebuilds ship only WebKitGTK 4.0, which this application cannot use, so there is no `.rpm`. RHEL-family users are not supported by a package in this release; the planned answer is a Flatpak, which is not published yet.
+- **RHEL is not supported.** RHEL 9 and its rebuilds ship only WebKitGTK 4.0, which this application cannot use, so there is no `.rpm` and no Flatpak planned. Ubuntu 22.04/24.04 and Debian 12 are the supported Linux targets.
 
 ## Two things that look like problems but are not
 

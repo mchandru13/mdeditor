@@ -253,15 +253,20 @@ without agreeing to change the product.
 Requested as a future extension. This section records what was checked on
 2026-11-29, so the work does not start from guesses.
 
-**Status:** packaging is in progress. The `assetOrigin()` fix (§4a.2.1),
-the deb/rpm targets (§4a.2.2) and the release matrix (§4a.2.4) have landed.
-The Linux equivalents of the packaged CDP checks (§4a.2.5) have not, and no
-Linux package has been built and run yet — see §4a.7 for exactly what was and
-was not verified.
+**Status (2026-11-29):** Linux support is **Ubuntu only**. The `assetOrigin()`
+fix, the `.deb` target and the release job have landed, and the package has been
+built, installed and checked in CI — §4a.7 lists exactly what was verified.
 
-The decision, taken after that investigation: **support the 2022-and-newer
-distributions only** — Ubuntu 22.04/24.04 and the EL9 family — and do not support
-older Linux. §4a.5 records the reasoning for what is excluded.
+**The RHEL family was dropped, by decision.** It was originally in scope ("Ubuntu
+22.04/24.04 and the EL9 family"), and that plan assumed an EL9 `.rpm` that turned
+out to be impossible to build: EL9 has no WebKitGTK 4.1 (§4a.3). Reaching RHEL
+would have meant Flatpak, or a third build baseline on EL8 — judged not worth the
+cost and complexity for this project. **RHEL 7, EL8, EL9 and their rebuilds are
+explicitly not supported, and there is no portable-tarball route for them** —
+a tarball does not supply the missing shared library.
+
+Also dropped with it: Flatpak, whose only justification was reaching older
+distributions and the RHEL family (§4a.4).
 
 ### 4a.1 What already works
 
@@ -365,42 +370,43 @@ what it considers present.
 | Artifact | Built on | Runs on | Status |
 |---|---|---|---|
 | `.deb` | `ubuntu:22.04` container | Ubuntu 22.04 and 24.04; Mint 21/22, Pop!\_OS 22.04/24.04, Debian 12 | **built and checked in CI** (11.00 MiB, `Depends: libwebkit2gtk-4.1-0, libgtk-3-0`) |
-| `.rpm` (EL9) | `rockylinux:9` container | — | **not possible as decided**; see above |
-| Flatpak (escape hatch) | freedesktop/GNOME runtime | any distro with `flatpak`, including EL9 and RHEL 7 | not started; **now the only route to RHEL-family hosts** |
+| `.rpm` (EL9) | — | — | **not possible**: EL9 has no WebKitGTK 4.1 |
+| Flatpak | — | — | **dropped**; its only justification was reaching the RHEL family |
+| Portable tarball | — | — | **not offered**, and it would not help RHEL: a tarball supplies no shared library, so the 4.1 ABI is still missing |
 
 Verified, not assumed: `libwebkit2gtk-4.1-dev` is packaged for jammy and noble
 (2.50.4 in jammy, per the package index and a successful build). Ubuntu 22.04
-glibc is **2.35**, EL9 is 2.34.
+glibc is **2.35**, EL9 is 2.34 — taken from the original investigation and not
+re-measured, but EL9 is out of scope now so it no longer decides anything.
 
-**The decision this leaves open** is whether to (a) drop EL9 and support Ubuntu
-only, (b) ship EL9 as a Flatpak, or (c) revisit RHEL-family support via EL8 +
-EPEL 8, which does carry 4.1 but would need a third build baseline on a platform
-in its final lifecycle years. Nothing has been decided; the honest position is
-that the "Ubuntu + EL9, two container builds" plan assumed an EL9 package that
-does not exist.
+**Decided 2026-11-29: the RHEL family is dropped.** The three options were
+(a) drop the RHEL family, (b) ship it as a Flatpak, or (c) build on EL8 + EPEL 8.
+Option (a) was chosen: the other two are a multi-day Flatpak manifest plus an
+unverified sandbox, or a third build baseline on a platform in its final
+lifecycle years, and neither is justified by demand this project has. There is no
+partial route — a portable tarball was considered and rejected for the reason in
+the table above.
 
-### 4a.4 What the two builds imply
+### 4a.4 What the single build implies
 
-- **Two container builds, not one.** A `.deb` built on 24.04 will not start on
-  22.04; an RPM built on Ubuntu will not start on EL9. The matrix is two
-  ~15-line CI jobs, not a clever single artifact.
-- **The glibc floor comes from the build machine, not the code.** Whatever the
-  oldest supported target is, that is the only correct build baseline. Record the
-  floor in the README when this ships.
-- **Flatpak is the answer for older distributions, AppImage is not.** Flatpak
-  ships the freedesktop runtime, which includes WebKitGTK and glibc, so one
-  artifact works on anything with `flatpak` installed — including RHEL 7. AppImage
-  bundles *some* libraries but not glibc or WebKitGTK, so on an old host it fails
-  confusingly instead of working. `.deb` and `.rpm` are the supported paths;
-  Flatpak is the escape hatch; **AppImage is deliberately not offered.**
-- **Flatpak is a separate, later piece of work — decided 2026-11-29.** It is not
-  started. Three reasons, in order of weight: it is the escape hatch rather than
-  a supported path, so nothing is blocked on it; §4a.6 lists three unknowns about
-  the sandbox (portal access versus `allow_asset_dir`, and the per-document
-  *Load images* path) that need a real run, so it would add a third artifact
-  nobody could verify yet; and building one working `.deb` and running
-  `npm run check:linux` against it would teach us more than another manifest we
-  cannot test. Do it after a Linux package has been installed and exercised.
+- **One container build.** The `.deb` is built on `ubuntu:22.04` because that is
+  the oldest supported target, and the glibc floor comes from the build machine,
+  not the code. There is no second build, because there is no second family.
+- **AppImage is deliberately not offered.** It bundles *some* libraries but
+  neither glibc nor WebKitGTK, so on a host short of either it fails confusingly
+  rather than working. That reasoning survives unchanged now that the RHEL family
+  is out of scope.
+- **Flatpak is dropped, 2026-11-29.** Its only justification was reaching
+  distributions that cannot build against WebKitGTK 4.1 — RHEL, and anything
+  older than Ubuntu 22.04. With the RHEL family dropped, nobody is left to serve:
+  Ubuntu 22.04/24.04 and Debian 12 all install the `.deb`. Revisit it only if
+  there is real demand for an older host or a sandboxed install.
+- **A portable tarball is not offered.** It was considered as a way round the
+  RHEL problem and rejected: extracting a tarball does not supply a missing
+  shared library, so `libwebkit2gtk-4.1.so.0` would still be absent on EL9. On
+  Ubuntu a tarball would work, but it would buy "no root required" at the cost of
+  the file association and MIME registration, which are verified working in the
+  `.deb` today. Not worth it without a request.
 
 ### 4a.5 What is excluded, and why
 
@@ -408,27 +414,36 @@ Not supported, by decision rather than by accident:
 
 | Excluded | Reason |
 |---|---|
-| **RHEL 7** | glibc **2.17** (2012). Tauri 2 needs WebKitGTK 4.1, which is not packaged for RHEL 7; its WebKitGTK is the 4.0-era line, frozen with the platform in Extended Life Support. A modern Rust binary will not start against 2.17 either. Supporting it would mean an ancient toolchain, a backport of WebKitGTK 4.1, or a different webview — a product change, not packaging. The Flatpak covers anyone who genuinely needs it. |
-| **RHEL 8 / Rocky 8 / Alma 8** | glibc 2.28. Achievable — EPEL 8 does carry `webkit2gtk4.1`, which **EL9 does not** (§4a.3) — but it needs a *third* build baseline, and the platform is in its final lifecycle years. Cost outweighs reach. Now slightly less absurd than it looked, since EL9 turned out not to work. |
+| **RHEL 7** | glibc **2.17** (2012). Tauri 2 needs WebKitGTK 4.1, which is not packaged for RHEL 7; its WebKitGTK is the 4.0-era line, frozen with the platform in Extended Life Support. A modern Rust binary will not start against 2.17 either. |
+| **RHEL 8 / Rocky 8 / Alma 8** | glibc 2.28. Technically achievable — EPEL 8 does carry `webkit2gtk4.1`, which EL9 does not — but it needs a second build baseline on a platform in its final lifecycle years. |
+| **EL9 / Rocky 9 / Alma 9 / Oracle 9** | Not a decision but a finding: EL9 has no WebKitGTK 4.1 at all (§4a.3), so no `.rpm` can be built against it. It was originally listed as supported; that was wrong. |
 | **Ubuntu 20.04 and earlier** | Only `webkit2gtk-4.0`; Tauri 2 targets 4.1. Also out of standard support. |
-| **EL9 by package** | Not a decision but a finding: EL9 has no WebKitGTK 4.1, so no `.rpm` can be built against it (§4a.3). It was listed as supported; that was wrong. |
 
-If a customer requires one of these, the answer is the Flatpak, not a new build
-baseline.
+The whole RHEL family is excluded as one decision, taken 2026-11-29 after the EL9
+build failed: supporting it would mean either a Flatpak manifest plus an
+unverified sandbox, or an EL8 baseline, and neither is justified by demand.
+**There is no fallback for these hosts — no `.rpm`, no Flatpak, no tarball.**
 
-### 4a.6 Not verified yet
+### 4a.6 What remains unverified
 
 - ~~How the app behaves under WebKitGTK rather than WebView2, specifically the
   search highlight and `overflow: clip`.~~ **Answered 2026-11-29** — see below.
   Both are now asserted in `npm run check:linux`.
 - ~~Whether EL9's `webkit2gtk4.1` is current enough.~~ **Answered**: EL9 has no
-  WebKitGTK 4.1 at all (§4a.3), so the question does not arise.
-- The Flatpak sandbox and file access. The asset protocol is scoped by
-  `allow_asset_dir` at runtime; under Flatpak that has to be reconciled with the
-  portal, and the per-document *Load images* path has to be re-checked. Still
-  open, and the reason Flatpak remains separate work.
+  WebKitGTK 4.1 at all (§4a.3), so the question does not arise, and EL9 is out of
+  scope anyway.
+- ~~The Flatpak sandbox and file access.~~ **Not applicable**: Flatpak is dropped
+  (§4a.4), so there is no sandbox to reconcile. Worth noting for anyone reviving
+  it that the original claim that the freedesktop runtime "includes WebKitGTK"
+  was carried over from the initial investigation and was **never measured**.
+- **Printing on Linux** (`window.print()`) has no verification.
+- **No real desktop session.** CI runs under `xvfb`, so window-manager
+  integration, the launcher, and double-click-to-open through a file manager are
+  untested; only the files those features depend on are.
 
-Measured under WebKitGTK, from the installed `.deb` (CI run at `dc7b8ba`+):
+Effort estimate: **the Linux work is done.** The original 2–3 days covered a
+`.rpm` that proved impossible; the `.deb`, its packaging and its checks are
+complete. Nothing remains that has a known shape.Measured under WebKitGTK, from the installed `.deb` (CI run at `dc7b8ba`+):
 
 | Behaviour | Result | Why it mattered |
 |---|---|---|
@@ -436,9 +451,9 @@ Measured under WebKitGTK, from the installed `.deb` (CI run at `dc7b8ba`+):
 | Search actually highlights | `1 of 1` with 2 ranges registered | Proves the API is not merely present but driven correctly. |
 | `overflow: clip` on `.workspace` | **honoured**: `overflowY=clip`, and `scrollTop = 500` left it at 0 (`scrollHeight` 699 = `clientHeight` 699) | If WebKit had ignored `clip` it would fall back to `hidden`, which is still programmatically scrollable — the exact bug 1.1.4 fixed. It does not recur on Linux. |
 
-Effort estimate, revised: the `.deb` and its checks are done (the original 2–3
-days covered a `.rpm` that turned out to be impossible). **Flatpak is the only
-remaining packaging work**, and it is 2–3 days plus the sandbox questions above.
+Effort estimate: **the Linux work is done.** The original 2–3 days covered a
+`.rpm` that proved impossible; the `.deb`, its packaging and its checks are
+complete. Nothing remains that has a known shape.
 
 ### 4a.7 What was actually verified (2026-11-29)
 
@@ -498,10 +513,11 @@ some still has not.
 
 **Still not verified:**
 
-- **No `.rpm` exists, and one cannot be built on EL9** — this is now a finding
-  rather than a gap. §4a.3 has the evidence: EL9 ships only WebKitGTK 4.0 and
-  Tauri 2 links `webkit2gtk-4.1`. The RPM job was removed from the release
-  workflow on 2026-11-29 rather than left failing.
+- **There is no `.rpm`, and none can be built on EL9** — a finding, not a gap.
+  §4a.3 has the evidence: EL9 ships only WebKitGTK 4.0 and Tauri 2 links
+  `webkit2gtk-4.1`. **The RHEL family was then dropped entirely** (§4a.4), so
+  this is now a decision rather than a missing artifact: no `.rpm`, no Flatpak
+  and no tarball for those hosts.
 - **No MIME XML is shipped.** The association lives only in the desktop entry's
   `MimeType=`. That is sufficient for the standard `text/markdown`, but it means
   there is no `.xml` to widen if a desktop expects `text/x-markdown` — the
@@ -535,9 +551,12 @@ through `PATH`; and `xdg-mime query filetype` as a MIME oracle when it degrades 
 1. Verify the three native dialogs by hand and record the result (§3).
 2. Tab reordering via keyboard (§1.3).
 3. Thin the menu/toolbar duplication (§1.5) if it bothers you in daily use.
-4. Linux packaging for Ubuntu 22.04/24.04 and EL9 (§4a). Start with the
-   `assetOrigin()` fix, which is a defect on Linux rather than a packaging task,
-   then the two container builds in §4a.3. Flatpak afterwards (§4a.4).
+4. ~~Linux packaging for Ubuntu 22.04/24.04 and EL9.~~ **Done 2026-11-29**, for
+   Ubuntu only: the `assetOrigin()` fix, the `.deb`, the release job and
+   `npm run check:linux` all landed, and the package is installed and checked in
+   CI (§4a.7). The RHEL family, Flatpak and a portable tarball were dropped by
+   decision (§4a.4, §4a.5). What is left from that work needs a person at a Linux
+   desktop: printing, and a real (non-`xvfb`) session.
 5. Only then consider the performance work in §2, with a measurement plan first.
 
 Every item above must leave `npm test`, `npm run test:rust`, `npm run typecheck`,
