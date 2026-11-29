@@ -215,8 +215,16 @@ let sessionId = null;
 function killRunningCopies() {
   const name = EXE.split(/[\\/]/).pop() ?? 'mdeditor';
   try {
-    if (process.platform === 'win32') execFileSync('taskkill.exe', ['/F', '/IM', `${name}.exe`], { stdio: 'ignore' });
-    else execFileSync('pkill', ['-f', name], { stdio: 'ignore' });
+    if (process.platform === 'win32') {
+      execFileSync('taskkill.exe', ['/F', '/IM', `${name}.exe`], { stdio: 'ignore' });
+    } else {
+      // `-f` matches against the full command line and treats the pattern as a
+      // regex, so a binary name containing `.` would over-match. Anchor it and
+      // escape the metacharacters; `-x` alone is not enough because the command
+      // line still carries the `--file` argument.
+      const pattern = `(^|/)${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`;
+      execFileSync('pkill', ['-f', pattern], { stdio: 'ignore' });
+    }
   } catch {
     // Nothing was running, which is the normal case.
   }
