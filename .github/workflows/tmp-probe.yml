@@ -3,10 +3,7 @@ name: Probe
 on: workflow_dispatch
 
 jobs:
-  # Confirm the diagnosis: after setup-node the container's PATH has been
-  # replaced, so the runner cannot resolve `sh` even though it exists. bash is
-  # resolved by absolute path, which is why it survived.
-  confirm:
+  fix:
     runs-on: ubuntu-22.04
     container: rockylinux:9
     steps:
@@ -15,14 +12,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: inspect
+      # setup-node replaces PATH with only its node dir, so the runner cannot
+      # resolve `sh` for the next step. bash is absolute-pathed, so this step
+      # runs; restoring PATH here fixes every later step.
+      - name: restore PATH after setup-node
         shell: /usr/bin/bash -e {0}
-        run: |
-          echo "PATH=$PATH"
-          ls -l /bin/sh /usr/bin/sh 2>&1
-          echo "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" >> "$GITHUB_PATH"
+        run: echo "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" >> "$GITHUB_PATH"
 
-      - name: does plain sh work again
+      - name: does sh work now
         run: |
           echo "PATH=$PATH"
-          node --version && npm --version
+          node --version && npm --version && ls -l /bin/sh
