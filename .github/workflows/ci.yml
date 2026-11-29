@@ -154,8 +154,7 @@ jobs:
           cache: npm
 
       # Tauri's documented Linux prerequisites, plus the WebDriver pair and a
-      # virtual display for the packaged check. `xdg-utils` supplies `xdg-mime`,
-      # which the installed-package check uses to prove the association resolves.
+      # virtual display for the packaged check.
       #
       # Retried like the first step: the archive answered 520 and "no longer
       # signed" on one run and was fine on the next, so a single failure here
@@ -167,7 +166,7 @@ jobs:
               build-essential pkg-config wget file libssl-dev \
               libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
               librsvg2-dev libxdo-dev \
-              webkit2gtk-driver xvfb xdg-utils; then
+              webkit2gtk-driver xvfb; then
               exit 0
             fi
             echo "::warning::dependency install failed (attempt $attempt of 3)"
@@ -253,18 +252,27 @@ jobs:
             *) echo "desktop entry does not claim text/markdown: '$mime'"; exit 1 ;;
           esac
 
-          # Behavioural, rather than grepping shared-mime-info's internal layout:
-          # does the system actually resolve a .md file to text/markdown? If not,
-          # the association in the desktop entry points at a type nobody produces.
-          probe=$(mktemp --suffix=.md)
-          echo "# probe" > "$probe"
-          resolved=$(xdg-mime query filetype "$probe")
-          rm -f "$probe"
-          echo ".md resolves to: $resolved"
-          case "$resolved" in
-            text/markdown*) echo "MIME resolution ok" ;;
-            *) echo "a .md file resolves to '$resolved', not text/markdown"; exit 1 ;;
-          esac
+          # Behavioural, but against the table a desktop actually consults: the
+          # shared-mime-info glob map. `xdg-mime query filetype` is not usable
+          # here - with no display it falls back to libmagic, which reports
+          # text/plain for Markdown on every version, since the format has no
+          # magic bytes to sniff. Asserting that would have failed a correct
+          # package on every run.
+          #
+          # On jammy: `50:text/markdown:*.md` in globs2, declared by
+          # /usr/share/mime/text/markdown.xml.
+          if ! grep -qE ':text/markdown:\*\.md$' /usr/share/mime/globs2; then
+            echo "*.md is not mapped to text/markdown in /usr/share/mime/globs2"
+            exit 1
+          fi
+          echo "glob ok: $(grep -E ':text/markdown:\*\.md$' /usr/share/mime/globs2)"
+
+          # And the desktop entry must claim that same type, or a file manager
+          # hands the file to this application for a type it does not offer.
+          if [ "$mime" != "text/markdown" ]; then
+            echo "desktop entry claims '$mime', but .md resolves to text/markdown"
+            exit 1
+          fi
 
           # An Icon= that resolves to nothing leaves a blank launcher icon.
           icon_found=no
