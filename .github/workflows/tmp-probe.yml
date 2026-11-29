@@ -1,6 +1,5 @@
 name: Probe
 
-# Throwaway: isolate which part of the RPM dependency step breaks the container.
 on: workflow_dispatch
 
 jobs:
@@ -8,21 +7,11 @@ jobs:
     runs-on: ubuntu-22.04
     container: rockylinux:9
     steps:
-      - name: 1 - epel-release
-        run: dnf install -y epel-release
+      - name: 0 - bootstrap
+        run: dnf install -y git ca-certificates epel-release
 
-      - name: 2 - group install c-development
-        run: dnf group install -y "c-development"
-
-      - name: 3 - webkit deps
+      - name: list groups
         run: |
-          dnf install -y pkgconf-pkg-config wget file rpm-build openssl-devel
-
-      - name: 4 - the webkit/gtk packages
-        run: |
-          dnf install -y \
-            webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel \
-            librsvg2-devel libxdo-devel
-
-      - name: 5 - still alive
-        run: echo "container survived"
+          dnf group list -y 2>/dev/null | sed -n '/Available Environment/,$p' | head -40
+          echo "--- try development ---"
+          dnf group info "development" 2>&1 | head -12
