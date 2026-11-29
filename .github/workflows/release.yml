@@ -93,16 +93,18 @@ jobs:
             container: rockylinux:9
             glob: src-tauri/target/release/bundle/rpm/*.rpm
     steps:
-      # The images are minimal: `git` is not present in either, and checkout
-      # otherwise falls back to downloading a tarball over the REST API, which
-      # also loses the tag refs the version check does not need but the
-      # submodules and any `git describe` would.
-      - name: Install git for checkout
+      # The images are minimal: no `git` for checkout, and no `curl`/CA bundle,
+      # which is what `dtolnay/rust-toolchain` bootstraps rustup with. Both have
+      # to be installed before the actions below or they fail on the download,
+      # not on anything in this repository.
+      - name: Install the tools the next steps need
         run: |
           if command -v apt-get >/dev/null 2>&1; then
-            apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              git ca-certificates curl
           else
-            dnf install -y git ca-certificates
+            dnf install -y git ca-certificates curl
           fi
 
       - uses: actions/checkout@v7
@@ -113,13 +115,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-          key: linux-${{ matrix.format }}
 
       # Tauri 2 needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev` /
       # `webkit2gtk4.1-devel`); the 4.0 line is not enough. This follows Tauri's
@@ -148,6 +143,15 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # After the prerequisites above, not before: this action bootstraps rustup
+      # with curl, which the bare images do not ship.
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: linux-${{ matrix.format }}
 
       # Same gate as the Windows job: a package whose file name disagrees with
       # the tag is worse than no package.
