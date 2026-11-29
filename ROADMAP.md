@@ -425,12 +425,13 @@ some still has not.
   shell step was executed against fake artifacts named as the real ones are.
 - `check:security` 13/13 against the packaged Windows build.
 
-**Run and passing, on Linux (CI run 46230139542, `ubuntu:22.04` container):**
+**Run and passing, on Linux (CI run 46231526058, `ubuntu:22.04` container):**
 
-- **The `.deb` builds.** `npm run tauri:build` completed and produced
-  `src-tauri/target/release/bundle/deb/*.deb`. The dependency list in
-  `.github/workflows/ci.yml` is therefore known-good for Ubuntu 22.04, not
-  copied from docs.
+- **The `.deb` builds and is well-formed.** 11.00 MiB,
+  `Package: markdown-editor`, `Version: 1.1.4`, `Architecture: amd64`,
+  `Depends: libwebkit2gtk-4.1-0, libgtk-3-0`, `Installed-Size: 15179`. Both
+  dependencies exist on 22.04 and 24.04, so the package is installable on the
+  supported set as far as its metadata goes.
 - **`libwebkit2gtk-4.1-dev` and `webkit2gtk-driver` exist in jammy** (2.50.4,
   `universe`), confirmed against the package index as well as by installing them.
 - **The `assetOrigin()` fix works in WebKitGTK.** This is the point of the whole
@@ -439,28 +440,32 @@ some still has not.
   `asset://localhost/%2Ftmp%2F…%2Fpixel.png` and WebKitGTK **decoded it**
   (`naturalWidth` 1, not 0). Before the fix the URL asked for
   `http://asset.localhost/…`, which Linux does not serve.
-- The fixture renders (2 paragraphs, 2 headings) and `--file` does open the
-  document on Linux.
+- **`check:linux` passes 6/6.** The fixture renders (2 paragraphs, 2 headings),
+  `--file` does open the document on Linux, and the check picks its own tab.
+- The whole Linux CI job — container, dependencies, `tauri-driver`, the build and
+  the check — is green as of `5bf9dbb`.
 
 **Still not verified:**
 
-- **The `.rpm` has never been built.** The `rockylinux:9` matrix entry in the
-  release workflow has not run; only the `.deb` path has. Its dependency list
-  (`webkit2gtk4.1-devel`, `rpm-build`, via `dnf group install "c-development"`)
-  is still from documentation.
-- **No package has been installed or launched as an installed package.** The CI
-  check runs the build output from `target/release`, not an `apt`/`dnf` install,
-  so the `.desktop` entry, MIME registration, file association and dependency
-  metadata are all uninspected.
+- **The `.rpm` has never been built.** Only the `.deb` path has run. The
+  `rockylinux:9` matrix entry in the release workflow is still unexercised, and
+  its dependency list (`webkit2gtk4.1-devel`, `rpm-build`, `dnf group install
+  "c-development"`) is still from documentation.
+- **No package has been installed with `apt`/`dnf`.** The check runs the build
+  output from `target/release`, not an installed package. The `.desktop` entry,
+  MIME registration, file association and any post-install script have never
+  been exercised — only the control metadata (read with `dpkg-deb -I`) has.
 - **The print path** (`window.print()`) has no Linux verification.
 - **Linux underneath WebKitGTK in general.** The search highlight (CSS Custom
   Highlight with a `<mark>` fallback) and `overflow: clip` on `.workspace` are
   both WebKit-sensitive and neither has been checked. The smoke check covers the
   preview and the asset protocol, not those.
-- **Both packaged checks are root-cause-verified**, not incidental: the first CI
-  attempt of the check failed its tab assertion on a 2-second timing race, which
-  was then fixed. The asset assertions passed on that same run, before the fix,
-  so they were not passing by accident.
+
+**Two bugs in the check itself were found and fixed by running it** — a timing
+race that read the tab before `--file` was handled, and `Number(x) || -1`
+turning a real match at index 0 into a miss. Worth remembering that a check
+passing locally on Windows proved neither: the second only appeared on Linux,
+where the fixture was the only tab.
 
 ---
 

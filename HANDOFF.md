@@ -23,12 +23,12 @@ actually mattered in this repo:
 | Item | Value |
 |---|---|
 | Released | **v1.1.4** (tag `v1.1.4` → `f37b593`) |
-| `master` HEAD | `8b1efb1` — three commits past the tag, all Linux packaging work |
+| `master` HEAD | `5bf9dbb` — six commits past the tag, all Linux packaging work |
 | Version (3 files) | 1.1.4 — `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` |
 | Tests | **441 Vitest**, **43 Rust** |
 | Installed copy | `%LOCALAPPDATA%\Markdown Editor\mdeditor.exe`, 1.1.4, built 2026-11-29 00:59 |
 | Uncommitted | nothing; the tree is clean |
-| CI on `master` | **not yet seen** — the Linux CI job added in `8b1efb1` has never run |
+| CI on `master` | **green**, including the Linux job — run `46231526058` |
 
 `v1.1.4` points at `f37b593`, not the current HEAD. The commits after it are
 `3a43839` (fixes `check:ui` assuming Split Mode) and three Linux-packaging
@@ -72,10 +72,11 @@ Key files: `src/lib/page.ts` (geometry, pure), `src/components/Toolbar/PageContr
 `src/components/Viewer/Viewer.tsx` (measures pane via ResizeObserver, writes the
 sheet inline), `src/lib/exportHtml.ts` (`pageContentChars`), `src/styles/{tokens,viewer,print,app}.css`.
 
-## Linux packaging (in progress — the blocker is a machine, not code)
+## Linux packaging (works on Ubuntu; RPM and install unverified)
 
 Decision unchanged: **Ubuntu 22.04/24.04 + EL9, nothing older.** Full detail in
-`ROADMAP.md` §4a. What is done (commits `295df0b`, `c8708f1`, `8b1efb1`):
+`ROADMAP.md` §4a. What is done (`295df0b`, `c8708f1`, `8b1efb1`, `b3e49cb`,
+`34dd39b`, `5bf9dbb`):
 
 - **`assetOrigin()` fixed.** It was wrong for Linux — Tauri uses
   `http://asset.localhost` on Windows/Android only (`tauri/src/protocol/mod.rs`),
@@ -92,14 +93,22 @@ Decision unchanged: **Ubuntu 22.04/24.04 + EL9, nothing older.** Full detail in
   (`tauri-driver` + `WebKitWebDriver`), because CDP is Chromium-only and Linux
   runs WebKitGTK. It runs in **CI**, deliberately not in the release workflow.
 
-**Nothing Linux has actually been run.** No `.deb` or `.rpm` has been built, and
-the container jobs have never executed. §4a.7 lists exactly what is unverified;
-read it before trusting any of the above.
+**What has actually been run.** CI run `46231526058` is green end to end. On
+`ubuntu:22.04` in a container the job builds a working `.deb` (11.00 MiB,
+`Depends: libwebkit2gtk-4.1-0, libgtk-3-0`) and `check:linux` passes 6/6,
+**including the assertion this work exists for**: the app served a relative image
+at `asset://localhost/…` and WebKitGTK decoded it. So the `assetOrigin()` fix is
+confirmed in the environment it was written for.
 
-**The next real step needs a Linux box** (a VM, a CI run, or `docker run`):
-build the `.deb`, install it, run `npm run check:linux`, and open a document
-with a relative image. That single run would settle more than any further
-editing here. Flatpak is deliberately deferred (§4a.4).
+**What has not.** No `.rpm` has ever been built — the `rockylinux:9` entry in the
+release workflow is unexercised. No package has been installed with
+`apt`/`dnf`, so `.desktop`, MIME and file association are unverified. Nothing has
+been printed on Linux. §4a.7 is the full list; keep it true.
+
+**Next, in order:** run the release workflow once manually to exercise the `.rpm`
+(`gh workflow run release.yml` builds without publishing); then install the
+`.deb` on a real machine and check the file association with `xdg-mime query
+default text/markdown`. Only then is Flatpak worth starting (§4a.4).
 
 ## Hard-won context worth not rediscovering
 
