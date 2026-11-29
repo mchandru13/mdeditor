@@ -116,10 +116,23 @@ jobs:
 
       # The container images ship no Node, and neither ships a new enough one,
       # so Node comes from the action rather than the distro.
+      #
+      # On EL9 this action *replaces* PATH with only its own node directory.
+      # The runner resolves `sh` through PATH, so every later step then dies with
+      # `OCI runtime exec failed: exec: "sh": executable file not found`, and
+      # `/bin/sh` is still there — only unreachable. Measured on rockylinux:9:
+      # PATH became `/__t/node/24.22.3/x64/bin` and `ls: command not found`.
+      # The step below restores the distro PATH; it must use bash by absolute
+      # path, because `sh` is already unresolvable when it starts.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
+
+      - name: Restore PATH after setup-node (EL9)
+        if: matrix.format == 'rpm'
+        shell: /usr/bin/bash -e {0}
+        run: echo "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" >> "$GITHUB_PATH"
 
       # Tauri 2 needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev` /
       # `webkit2gtk4.1-devel`); the 4.0 line is not enough. This follows Tauri's
