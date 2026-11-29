@@ -229,19 +229,39 @@ function settingsPath() {
 }
 
 let settingsBackup = null;
-let settingsExisted = false;
+/**
+ * True only when the move *succeeded*. It must not be set before the rename: if
+ * the rename fails and this stays true, `restoreSettings` concludes the file did
+ * not exist and deletes the real one. That is how a Windows `EPERM` from a locked
+ * file — or any other rename failure — would destroy a user's saved session.
+ */
+let settingsMoved = false;
+/** Whether a settings file existed when the run started. */
+let settingsExistedBefore = false;
 
 /** Hides the saved session so the fixture is the only document restored. */
 function hideSettings() {
   const path = settingsPath();
+  const backup = `${path}.linux-check-backup`;
   try {
     readFileSync(path);
-    settingsExisted = true;
-    settingsBackup = `${path}.linux-check-backup`;
-    renameSync(path, settingsBackup);
+    settingsExistedBefore = true;
   } catch {
     // No settings file, which is the clean case.
-    settingsExisted = false;
+    settingsExistedBefore = false;
+    settingsMoved = false;
+    settingsBackup = null;
+    return;
+  }
+
+  try {
+    renameSync(path, backup);
+    settingsMoved = true;
+    settingsBackup = backup;
+  } catch {
+    // Could not move it. Leave the file alone and restore nothing, rather than
+    // reporting it as absent and then deleting it.
+    settingsMoved = false;
     settingsBackup = null;
   }
 }
@@ -250,8 +270,13 @@ function hideSettings() {
 function restoreSettings() {
   const path = settingsPath();
   try {
-    if (settingsBackup) renameSync(settingsBackup, path);
-    else if (!settingsExisted) rmSync(path, { force: true });
+    if (settingsMoved && settingsBackup) {
+      renameSync(settingsBackup, path);
+    } else if (!settingsExistedBefore) {
+      // There was no file to begin with, so remove whatever this run created.
+      // When a file did exist but could not be moved, nothing is deleted.
+      rmSync(path, { force: true });
+    }
   } catch {
     // Nothing to restore, or the file was already gone.
   }
