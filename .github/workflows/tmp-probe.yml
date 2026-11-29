@@ -1,0 +1,26 @@
+name: Probe
+
+on: workflow_dispatch
+
+jobs:
+  mime:
+    runs-on: ubuntu-22.04
+    container: ubuntu:22.04
+    steps:
+      - run: |
+          apt-get update || true
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates shared-mime-info xdg-utils file || true
+
+      - name: what type is a .md on jammy
+        shell: bash
+        run: |
+          printf '# heading\n\n- a list\n' > /tmp/probe.md
+          echo "xdg-mime filetype: $(xdg-mime query filetype /tmp/probe.md)"
+          echo "file -i:            $(file -i /tmp/probe.md)"
+          echo "--- does shared-mime-info know text/markdown ---"
+          grep -rl 'text/markdown' /usr/share/mime/ 2>/dev/null | head -5 || echo "none"
+          echo "--- aliases containing markdown ---"
+          grep -rn 'markdown' /usr/share/mime/aliases 2>/dev/null | head -5 || echo "none"
+          echo "--- version ---"
+          dpkg -s shared-mime-info 2>/dev/null | grep -E '^Version'
