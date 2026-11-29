@@ -15,6 +15,7 @@ Every published build is a GitHub Release:
 
 | Release | Installer | Notes |
 |---|---|---|
+| v1.1.6 | `Markdown Editor_1.1.6_x64-setup.exe`, `markdown-editor_1.1.6_amd64.deb` | Reorder tabs with `Alt+Shift+←/→`; the order is remembered across restarts |
 | v1.1.5 | `Markdown Editor_1.1.5_x64-setup.exe`, `markdown-editor_1.1.5_amd64.deb` | First release with Linux support: a `.deb` for Ubuntu 22.04/24.04 and Debian 12, and the fix for relative images on Linux |
 | [v1.1.4](https://github.com/mchandru13/mdeditor/releases/tag/v1.1.4) | `Markdown Editor_1.1.4_x64-setup.exe` | A4/A3/Letter reading page with margins; the table of contents no longer drags the workspace off the top of the window |
 | [v1.1.3](https://github.com/mchandru13/mdeditor/releases/tag/v1.1.3) | `Markdown Editor_1.1.3_x64-setup.exe` | Reliability: File → New no longer duplicates documents, Replace works in Split Mode, search Enter cannot delete text, deleted files are marked missing, Export writes the current revision |

@@ -31,6 +31,18 @@ GitHub Actions from the `v{version}` tag.
 
 ## What changed in {version}
 
+- **Reorder tabs from the keyboard.** With many documents open, `Alt+Shift+←` and
+  `Alt+Shift+→` move the active tab one place, the same gesture VS Code, Firefox
+  and Notepad++ use. The tab stays selected and keeps focus at its new position.
+  This only applies while the tab strip has focus — using those keys inside the
+  editor still does what it did before (extending a selection).
+- The tab order is remembered, so a restarted app opens them in the order you left
+  them.
+
+Windows and Linux builds are otherwise unchanged from 1.1.5.
+
+Also in this line, from 1.1.5:
+
 - **Linux support: Ubuntu.** A `.deb` is now published alongside the Windows
   installers, for Ubuntu 22.04 and 24.04 and Debian 12. It installs to
   `/usr/bin/mdeditor`, registers `*.md` as `text/markdown`, and adds a desktop
@@ -41,9 +53,6 @@ GitHub Actions from the `v{version}` tag.
   everywhere else the asset protocol lives at `asset://localhost/…`. Every image
   beside a Markdown file was blocked as a result. The origin is now taken from
   Tauri itself rather than guessed from the user agent.
-
-Nothing in the Windows build changed in this release — if you are on Windows
-there is no reason to upgrade beyond staying current.
 
 Also in this line, from 1.1.4:
 
