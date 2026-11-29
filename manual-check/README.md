@@ -81,6 +81,31 @@ Two things that will otherwise look like bugs when you run it:
 3. `npm run check:menu` has hung before, expanding a submenu under UI
    Automation, and needed killing. If it hangs, that is known, not new.
 
+#### What I verified for you (2026-11-29, installed 1.1.5)
+
+The picker and export dialog turned out to be drivable with UI Automation plus
+Win32 messages, so these rows are already answered:
+
+| Check | Observed | Verdict |
+|---|---|---|
+| Picker filter | combo reports `CB_GETCOUNT=1`, entry `[0] = 'Markdown'` | **pass** — one filter, and correct |
+| Picker opens a file | pressing dialog Open with a file selected opened it as a new tab | **pass** |
+| Non-Markdown rejected | typed `package.json`, pressed Open → dialog closed, **no tab opened** | **pass** |
+| Export dialog appears | `#32770`, title `Save As` | **pass** |
+| Export filter | combo reports one entry, `HTML` | **pass** — not the Markdown filter |
+| Export default name | file-name field pre-filled `native-dialogs` | **pass** |
+| Fixture image in packaged app | `http://asset.localhost/...`, naturalWidth **120**, complete | **pass** |
+
+Still open, and only these:
+
+- **Picker Cancel** — that it leaves no tab. (Open was exercised; Cancel was not.)
+- **A PDF lands on disk.** `Ctrl+P` left the page blocked inside `window.print()`;
+  Windows presented no print UI to the unattended session. The call fires; the
+  dialog does not appear. **A human must confirm the print UI and the PDF.**
+- **Export writes where asked.** Setting the path via `WM_SETTEXT` and clicking
+  `IDOK` closed the dialog without writing. That is a limitation of targeting this
+  dialog's controls, so it is *unresolved*, not a failure.
+
 ## 1. File picker — Ctrl+O
 
 | Check | Expectation | Automated? | Result |
