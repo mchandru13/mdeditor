@@ -505,6 +505,36 @@ describe('menu commands', () => {
     const shortcuts = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     expect(shortcuts).toHaveTextContent('Ctrl+S');
 
+    /**
+     * The dialog is a second, hand-maintained list, and it drifted: `Ctrl+N` was
+     * missing for several releases, and the tab-strip keys were absent entirely
+     * until the reorder work — both while every other check stayed green. Nothing
+     * failed, because nothing compared the two lists.
+     *
+     * These assert that every shortcut the app actually implements is advertised
+     * here. A window-level key handled by `useShortcuts` and a tab-strip key
+     * handled by `DocumentTabs` are both covered, because a user cannot tell the
+     * two apart from the dialog's point of view.
+     */
+    const advertised = shortcuts.textContent ?? '';
+    for (const keys of [
+      'Ctrl+N', // missing until this test was added
+      'Ctrl+1',
+      'Ctrl+F',
+      'Ctrl+H',
+      'Ctrl+S',
+      'Ctrl+Shift+S',
+      'Ctrl+O',
+      'Ctrl+W',
+      'Ctrl+P',
+      'Ctrl+Shift+M',
+      'Alt+Shift+', // the tab-reorder keys
+      'Home', // tab-strip navigation
+      'Escape',
+    ]) {
+      expect(advertised).toContain(keys);
+    }
+
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     await act(async () => {

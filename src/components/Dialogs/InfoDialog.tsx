@@ -5,6 +5,7 @@ import { version as APP_VERSION } from '../../../package.json';
 export type InfoDialogKind = 'shortcuts' | 'about';
 
 const SHORTCUTS: { keys: string; action: string }[] = [
+  { keys: 'Ctrl+N', action: 'New document' },
   { keys: 'Ctrl+1 / 2 / 3', action: 'Read, Edit, Split mode' },
   { keys: 'Ctrl++ / Ctrl+-', action: 'Zoom the document in or out' },
   { keys: 'Ctrl+0', action: 'Reset the zoom to 100%' },
@@ -17,6 +18,11 @@ const SHORTCUTS: { keys: string; action: string }[] = [
   { keys: 'Ctrl+O', action: 'Open file' },
   { keys: 'Ctrl+W', action: 'Close tab' },
   { keys: 'Ctrl+P', action: 'Print / Export PDF' },
+  // Tab-strip keys. Unlike the ones above these are handled by `DocumentTabs`
+  // rather than by the window-level shortcut map, so they only apply while the
+  // tab strip has focus — which is why they are listed together and last.
+  { keys: 'Alt+Shift+← / →', action: 'Move the active tab left or right' },
+  { keys: '← / → / Home / End', action: 'Move between tabs (tab strip focused)' },
   { keys: 'Escape', action: 'Dismiss search or dialog' },
 ];
 
