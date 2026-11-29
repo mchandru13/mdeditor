@@ -248,8 +248,14 @@ check(
 // Print styles change the same article (11pt, no max-width), so the two print
 // samples are compared with each other, never with the screen baseline.
 const printArticle = async () => {
+  // Give the article time to reflow after switching media. `settleArticle` watches
+  // the screen layout and would return immediately once that is stable, which is
+  // not what is being waited for here. The reflow produced an intermittent ~20px
+  // difference between the 100% and 200% samples — nothing to do with the zoom
+  // override this check exists to verify.
   await page.emulateMedia({ media: 'print' });
   try {
+    await page.waitForTimeout(250);
     return await page.evaluate(() => {
       const article = document.querySelector('.markdown-body');
       return {
@@ -383,6 +389,78 @@ check(
   narrow.barScroll <= narrow.barClient && narrow.zoomRight <= narrow.viewport,
   JSON.stringify(narrow),
 );
+
+// ---- header at narrow widths (ROADMAP 1.4) --------------------------------
+// Before this fix the header's content needed 1208px at a 1024px viewport, so
+// Sync scroll and the theme selector sat off-screen behind a horizontal scroll.
+// jsdom cannot lay out, so this is the only place the bug can actually be caught.
+const headerAt = (width) =>
+  page.evaluate((w) => {
+    const header = document.querySelector('.app-header');
+    const toolbar = document.querySelector('.toolbar');
+    const headerBox = header.getBoundingClientRect();
+    const controls = [...header.querySelectorAll('button, select')]
+      .map((el) => ({
+        label: (el.getAttribute('aria-label') || el.textContent || '').trim(),
+        right: Math.round(el.getBoundingClientRect().right),
+        // Measured against the header's own box, not the window: a control that
+        // spills past the header's bottom edge is clipped by its border.
+        escapesHeader: el.getBoundingClientRect().bottom > headerBox.bottom + 1,
+      }))
+      .filter((c) => c.label);
+    return {
+      width: w,
+      headerOverflow: header.scrollWidth - header.clientWidth,
+      toolbarOverflow: toolbar.scrollWidth - toolbar.clientWidth,
+      headerHeight: header.clientHeight,
+      escaped: controls.filter((c) => c.escapesHeader).map((c) => c.label),
+      furthestRight: Math.max(...controls.map((c) => c.right)),
+      viewport: window.innerWidth,
+      controlCount: controls.length,
+    };
+  }, width);
+
+await page.setViewportSize({ width: 1024, height: 700 });
+await page.waitForTimeout(300);
+const h1024 = await headerAt(1024);
+check(
+  'header does not overflow at the 1024px minimum width',
+  h1024.headerOverflow <= 0 && h1024.toolbarOverflow <= 0,
+  `header +${h1024.headerOverflow}px, toolbar +${h1024.toolbarOverflow}px`,
+);
+check(
+  'every header control is inside the viewport at 1024px',
+  h1024.furthestRight <= h1024.viewport,
+  `furthest right ${h1024.furthestRight} of ${h1024.viewport}`,
+);
+check(
+  'the header actually wraps at 1024px rather than shrinking',
+  h1024.headerHeight >= 50,
+  `${h1024.headerHeight}px tall`,
+);
+check(
+  'no control escapes the header box at 1024px',
+  h1024.escaped.length === 0,
+  h1024.escaped.length ? h1024.escaped.join(', ') : 'all inside',
+);
+
+await page.setViewportSize({ width: 1280, height: 700 });
+await page.waitForTimeout(300);
+const h1280 = await headerAt(1280);
+check(
+  'the header stays a single row at 1280px',
+  h1280.headerHeight <= 40 && h1280.headerOverflow <= 0,
+  `${h1280.headerHeight}px tall, +${h1280.headerOverflow}px overflow`,
+);
+check(
+  'no control is lost at either width',
+  h1024.controlCount === h1280.controlCount && h1024.controlCount > 10,
+  `${h1024.controlCount} at 1024, ${h1280.controlCount} at 1280`,
+);
+
+// Restore the default window so the tab checks below run at a normal size.
+await page.setViewportSize({ width: 1280, height: 720 });
+await page.waitForTimeout(200);
 
 check('no page errors', errors.length === 0, errors.join(' | '));
 

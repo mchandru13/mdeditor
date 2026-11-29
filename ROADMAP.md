@@ -185,17 +185,38 @@ fallback.
 
 ### 1.4 The toolbar overflows at the minimum window width
 
-**Problem.** `.app-header` is a single non-wrapping row with `overflow-x: auto`.
+**Problem.** `.app-header` was a single non-wrapping row with `overflow-x: auto`.
 At the 1024px minimum width its content needs about 1208px, so the right end —
-Contents, Sync scroll and the theme selector — is reachable only by scrolling the
-header sideways. Measured while adding zoom, which is part of why the zoom stepper
-went to the status bar instead. This predates that change; the header fits at the
-default 1280px window.
+Contents, Sync scroll and the theme selector — was reachable only by scrolling the
+header sideways. It fit at the default 1280px window, which is why it went
+unnoticed.
 
-**Proposal.** Let the toolbar wrap below ~1220px (`flex-wrap: wrap` plus a little
-vertical padding), which keeps every control visible at the cost of a taller
-header only in narrow windows. Deliberately not bundled with the zoom change: it
-is a layout decision, not a defect in zoom.
+**Fixed 2026-11-29.** A `@media (max-width: 1220px)` block lets the header and the
+toolbar wrap, hides the toolbar spacer (which would otherwise leave a blank gap in
+a wrapped row), and adds a small row gap and block padding. Measured after the fix:
+no overflow at 1024 or 1100, all 15 controls inside the viewport, header 81px tall
+over two rows; unchanged at 1221+ where it stays one row and 34px.
+
+Two things worth recording, because both were wrong in the plan:
+
+- **The `.toolbar` rule is the load-bearing one, not the header's.** The overflow
+  happens *inside* the toolbar — it gets ~796px of leftover width while its groups
+  need ~934px — so wrapping the toolbar alone fixes it. Verified by mutation:
+  removing that rule restores the bug (header +170px, rightmost control at 1194 of
+  1024); removing the header's `flex-wrap` alone does not. The header still wraps so
+  two toolbar rows stay inside its box.
+- **`check:ui`'s `print ignores the reading zoom` was flaking** independently of
+  this change: it sampled the article immediately after switching to print media
+  and read a mid-reflow height (~20px off). The media query does not fire in print
+  (`matchMedia('(max-width: 1220px)').matches === false` there), so the header was
+  never involved. Fixed by letting the reflow settle; five consecutive 39/39 runs
+  after.
+
+Tests: 8 unit assertions reading the stylesheet through a new
+`readMediaRules` helper (which distinguishes a base rule from the same selector
+inside a media query), and 5 `check:ui` assertions on real geometry at 1024 and
+1280 — overflow at both levels, control containment, that the header really wraps
+rather than shrinks, and that no control escapes the header box.
 
 ### 1.5 Menu and toolbar duplication
 
@@ -572,6 +593,7 @@ through `PATH`; and `xdg-mime query filetype` as a MIME oracle when it degrades 
 2. ~~Tab reordering via keyboard (§1.3).~~ **Done 2026-11-29** — `Alt+Shift+←/→`,
    with reducer, integration, persistence and real-browser coverage.
 3. Thin the menu/toolbar duplication (§1.5) if it bothers you in daily use.
+   (§1.4, the toolbar overflow, was fixed 2026-11-29.)
 4. ~~Linux packaging for Ubuntu 22.04/24.04 and EL9.~~ **Done 2026-11-29**, for
    Ubuntu only: the `assetOrigin()` fix, the `.deb`, the release job and
    `npm run check:linux` all landed, and the package is installed and checked in

@@ -479,6 +479,8 @@ Everything below was executed on the reference machine (11th Gen Intel Core i5-1
 
 The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:ui` 24/24. The table below is 1.1.3, which fixes the defects listed in ROADMAP: 434 Vitest tests, 43 Rust tests, and all four packaged checks re-run against an installed build.
 
+> That table is a historical snapshot and its counts are 1.1.3's. The `check:ui` row has been updated to 39/39 because assertions were added to it since; the Vitest count is deliberately left at the figure that build actually ran. Current totals are 486 Vitest and 43 Rust — see the note under the table.
+
 | Check | Command | Result |
 |---|---|---|
 | Type checking | `npm run typecheck` | passed, no diagnostics |
@@ -487,7 +489,7 @@ The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:u
 | Unit and integration tests | `npm test` | 437 passed |
 | Native tests | `npm run test:rust` | 43 passed |
 | File association | double-click a `.md` in Explorer | launches the app with that file; second file forwards to the running window (verified: 1 process, tab added) |
-| Browser rendering check | `npm run check:ui` | 33/33 assertions against the production bundle, including replace-all, document zoom, the print output and keyboard tab reordering |
+| Browser rendering check | `npm run check:ui` | 39/39 assertions against the production bundle, including replace-all, document zoom, the print output, keyboard tab reordering, and the header at both the 1024px minimum and the default width |
 | Packaged app rendering check | `npm run check:app` | 10 passed, 1 skipped, 0 failed inside WebView2 (the skip is the restored-local-file assertion, because the session held no file tab at the time); includes the long document path that must not push the zoom controls off the status bar |
 | End-to-end session | `npm run check:e2e` | 20/20: open via `--file`, render, edit, replace, save to disk, external reload, add a comment by keyboard, confirm it renders and is written to the file, undo it, copy HTML, zoom with `Ctrl+=` and reset with `Ctrl+0` in real WebView2 (the brand must not scale, so it is the document and not the window), mode switch |
 | Security check | `npm run check:security` | 13/13: Mermaid link cannot navigate the webview, remote images are not fetched until opt-in, hostile Markdown stays inert, only canonical comment blocks are tagged (a comment cannot hide real content or reach the outline), the window still closes. Settings are restored afterwards |
@@ -498,6 +500,10 @@ The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:u
 | Lighthouse (production bundle) | `npx lighthouse http://localhost:4173` | performance 97 on the empty shell (see the caveat in Performance) |
 
 The boot check is what confirms the CSP, the bundled scripts, the platform layer and the Rust command round-trip actually work in WebView2; the exported artifact is confirmed separately by `tests/unit/export-fixture.test.ts`. The rest of the native surface (the picker, drag-and-drop, printing) is covered by the manual checklist above.
+
+**Current totals on `master` (2026-11-29):** 486 Vitest tests, 43 Rust tests,
+`check:ui` 39/39, `check:e2e` 20/20, `check:security` 13/13, `check:app` 11/11,
+`check:linux` 12/12 against the installed `.deb`.
 
 The README describes the current application state; `ROADMAP.md` lists the
 remaining work, deliberate limitations and unverified areas.

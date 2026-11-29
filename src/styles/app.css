@@ -26,8 +26,59 @@
   padding: 0 10px;
   background: var(--bg-elevated);
   border-bottom: 1px solid var(--border);
+  /* One row while it fits; the media query below lets it wrap when it does not,
+     instead of hiding the right-hand controls. */
+  flex-wrap: nowrap;
+  /* Kept as the fallback for a viewport narrower than the app's declared 1024px
+     minimum, where even a wrapped header could overflow: a scrollbar beats
+     clipped controls. */
   overflow-x: auto;
   scrollbar-width: thin;
+}
+
+/*
+ * At 1024px — the app's own minimum width — the header's content needs 1208px, so
+ * Sync scroll and the theme selector used to sit off-screen behind a horizontal
+ * scroll.
+ *
+ * The load-bearing rule is the `.toolbar` one: that child is given the leftover
+ * width (~796px) while its own groups need ~934px, so the overflow happens
+ * *inside* the toolbar and letting it wrap fixes it even with the header left on
+ * one row. Verified by mutation — removing this rule restores the bug
+ * (header +170px, rightmost control at 1194 of 1024), while removing the header's
+ * `flex-wrap` alone does not.
+ *
+ * The header wraps too, because two rows of toolbar content inside a single-row
+ * header would push past its own box as soon as the toolbar needs more than one
+ * line. Keeping both is what makes the layout coherent; only this one is required.
+ *
+ * The threshold is measured, not guessed: 1208 needed versus 1280 available at the
+ * default window, so 1220 sits between with a little margin. A media query rather
+ * than a container query because that is the only mechanism used elsewhere in these
+ * stylesheets, and the window minimum is fixed in `tauri.conf.json`.
+ */
+@media (max-width: 1220px) {
+  .app-header {
+    flex-wrap: wrap;
+    /* Without these a wrapped second row sits flush against the first. Both are
+       inside the media query so the 1280px layout gains no height. */
+    row-gap: 4px;
+    padding-block: 4px;
+  }
+
+  /* Let the groups reflow inside the space the header leaves. `flex: 1` still
+     makes it take the remaining width on the first row. */
+  .toolbar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  /* The spacer's job is to push the last group right when everything is on one
+     row. Once the row wraps, an expanding spacer would leave a blank gap instead
+     and waste wrap space. */
+  .toolbar-spacer {
+    display: none;
+  }
 }
 
 .brand {
