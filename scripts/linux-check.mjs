@@ -129,6 +129,62 @@ function asTabInfo(value) {
   };
 }
 
+/**
+ * @param {unknown} value
+ * @returns {{ hasApi: boolean, registrySize: number }}
+ */
+function asHighlightSupport(value) {
+  if (!value || typeof value !== 'object') return { hasApi: false, registrySize: -1 };
+  const source = /** @type {Record<string, unknown>} */ (value);
+  return {
+    hasApi: source.hasApi === true,
+    registrySize: Number(source.registrySize ?? -1),
+  };
+}
+
+/**
+ * Stringifies a value that is expected to be a primitive, so an unexpected
+ * object does not silently become "[object Object]".
+ *
+ * @param {unknown} value
+ * @param {string} fallback
+ * @returns {string}
+ */
+function asText(value, fallback) {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : fallback;
+}
+
+/**
+ * @param {unknown} value
+ * @returns {{ marks: number, ranges: number, status: string }}
+ */
+function asSearchHighlight(value) {
+  if (!value || typeof value !== 'object') return { marks: 0, ranges: 0, status: '' };
+  const source = /** @type {Record<string, unknown>} */ (value);
+  return {
+    marks: Number(source.marks) || 0,
+    ranges: Number(source.ranges) || 0,
+    status: asText(source.status, ''),
+  };
+}
+
+/**
+ * @param {unknown} value
+ * @returns {{ overflowY: string, scrolled: number, scrollHeight: number, clientHeight: number }}
+ */
+function asOverflow(value) {
+  if (!value || typeof value !== 'object') {
+    return { overflowY: 'absent', scrolled: -1, scrollHeight: 0, clientHeight: 0 };
+  }
+  const source = /** @type {Record<string, unknown>} */ (value);
+  return {
+    overflowY: asText(source.overflowY, 'absent'),
+    scrolled: Number(source.scrolled) || 0,
+    scrollHeight: Number(source.scrollHeight) || 0,
+    clientHeight: Number(source.clientHeight) || 0,
+  };
+}
+
 const checks = [];
 const check = (name, ok, detail = '') => checks.push({ name, ok: Boolean(ok), detail });
 
@@ -373,6 +429,108 @@ try {
     'the asset URL uses the Linux origin',
     Boolean(image?.src?.startsWith('asset://localhost/')),
     image?.src ?? 'no image',
+  );
+
+  // ---- WebKit-specific behaviour ------------------------------------------
+  // Both of these are in ROADMAP §4a.6 as "needs a real WebKitGTK to check",
+  // because each has a documented engine difference. This is that check.
+
+  // 1. The search highlight uses the CSS Custom Highlight API, with a <mark>
+  //    fallback. Which one runs here matters: if the API is missing the
+  //    fallback mutates the DOM, and a bug there would be invisible.
+  const highlightSupport = await execute(
+    sessionId,
+    `return {
+       hasApi: typeof CSS !== 'undefined' && !!CSS.highlights,
+       registrySize: (typeof CSS !== 'undefined' && CSS.highlights) ? CSS.highlights.size : -1,
+     };`,
+  );
+  const support = asHighlightSupport(highlightSupport);
+  check(
+    'the CSS Custom Highlight API is available in this webview',
+    support.hasApi,
+    `hasApi=${support.hasApi} registrySize=${support.registrySize}`,
+  );
+
+  // Drive a real search and assert a highlight actually appears, by whichever
+  // path the engine takes. `linux-check.md` contains "Linux" in its heading.
+  await execute(
+    sessionId,
+    `const input = document.querySelector('input[aria-label="Search text"]');
+     if (!input) return 'no search input';
+     input.focus();
+     return 'focused';`,
+  );
+  await execute(
+    sessionId,
+    `const input = document.querySelector('input[aria-label="Search text"]');
+     if (!input) return false;
+     const setter = Object.getOwnPropertyDescriptor(
+       window.HTMLInputElement.prototype, 'value').set;
+     setter.call(input, 'Linux');
+     input.dispatchEvent(new Event('input', { bubbles: true }));
+     return true;`,
+  );
+  await sleep(600);
+  const highlighted = await execute(
+    sessionId,
+    `const body = document.querySelector('.markdown-body');
+     const marks = body ? body.querySelectorAll('mark.search-hit').length : 0;
+     const ranges = (typeof CSS !== 'undefined' && CSS.highlights)
+       ? ['mdeditor-search', 'mdeditor-search-active']
+           .reduce((total, name) => {
+             const hl = CSS.highlights.get(name);
+             return total + (hl ? Array.from(hl).length : 0);
+           }, 0)
+       : 0;
+     const status = document.querySelector('#search-status')?.textContent ?? '';
+     return { marks, ranges, status };`,
+  );
+  const hit = asSearchHighlight(highlighted);
+  check(
+    'searching marks at least one match',
+    hit.marks > 0 || hit.ranges > 0,
+    `marks=${hit.marks} ranges=${hit.ranges} status="${hit.status}"`,
+  );
+  // The fallback path must not be silently taken when the API exists, or the
+  // engine difference is being masked rather than tested.
+  check(
+    'the highlight path matches what the engine supports',
+    support.hasApi ? hit.ranges > 0 : hit.marks > 0,
+    `hasApi=${support.hasApi} marks=${hit.marks} ranges=${hit.ranges}`,
+  );
+
+  // 2. `.workspace` uses `overflow: hidden; overflow: clip`. The clip is what
+  //    stops scrollIntoView dragging the layout; if this engine does not honour
+  //    `clip` it falls back to `hidden`, which is still scrollable and would
+  //    reintroduce the 1.1.4 bug on Linux.
+  const overflow = await execute(
+    sessionId,
+    `const workspace = document.querySelector('.workspace');
+     if (!workspace) return null;
+     const computed = getComputedStyle(workspace);
+     const before = workspace.scrollTop;
+     workspace.scrollTop = 500;
+     const scrolled = workspace.scrollTop;
+     workspace.scrollTop = before;
+     return {
+       overflowX: computed.overflowX,
+       overflowY: computed.overflowY,
+       scrolled,
+       scrollHeight: workspace.scrollHeight,
+       clientHeight: workspace.clientHeight,
+     };`,
+  );
+  const flow = asOverflow(overflow);
+  check(
+    'the workspace reports a non-scrollable overflow',
+    flow.overflowY === 'clip',
+    `overflowY=${flow.overflowY}`,
+  );
+  check(
+    'the workspace cannot be scrolled programmatically',
+    flow.scrolled === 0,
+    `setting scrollTop=500 left it at ${flow.scrolled} (scrollHeight ${flow.scrollHeight}, clientHeight ${flow.clientHeight})`,
   );
 } catch (error) {
   check('linux packaged check', false, String(error));
