@@ -18,7 +18,8 @@ GitHub Actions from the `v{version}` tag.
 ## What it does
 
 - **Read / Edit / Split** modes, with the split pane scrolling in step
-- **Tabs**, each remembering its own mode, cursor and scroll position
+- **Tabs**, each remembering its own mode, cursor and scroll position, reorderable
+  from the keyboard with `Alt+Shift+←` / `Alt+Shift+→`
 - **Comments that live in the file**: select text, press Ctrl+Shift+M, and the note
   is written as a Markdown blockquote next to what it refers to
 - **GitHub-flavoured Markdown**: tables, task lists, footnotes, strikethrough, autolinks
@@ -31,6 +32,20 @@ GitHub Actions from the `v{version}` tag.
 
 ## What changed in {version}
 
+- **The toolbar no longer hides controls in a narrow window.** At the app's own
+  minimum width the header needed more room than it had, so **Sync scroll** and the
+  theme selector sat off-screen behind a horizontal scroll. It now wraps onto a
+  second row instead, which makes the header taller only in windows narrow enough
+  to need it — the default size is unchanged.
+- **Help → Keyboard Shortcuts lists more of them.** The tab-strip keys were missing
+  entirely, and `Ctrl+N` had been missing for several releases. Both are now shown,
+  along with a note that the tab-strip keys apply only while the tab strip has
+  focus.
+
+Windows and Linux builds are otherwise unchanged from 1.1.6.
+
+Also in this line, from 1.1.6:
+
 - **Reorder tabs from the keyboard.** With many documents open, `Alt+Shift+←` and
   `Alt+Shift+→` move the active tab one place, the same gesture VS Code, Firefox
   and Notepad++ use. The tab stays selected and keeps focus at its new position.
@@ -38,8 +53,6 @@ GitHub Actions from the `v{version}` tag.
   editor still does what it did before (extending a selection).
 - The tab order is remembered, so a restarted app opens them in the order you left
   them.
-
-Windows and Linux builds are otherwise unchanged from 1.1.5.
 
 Also in this line, from 1.1.5:
 

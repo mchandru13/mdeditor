@@ -164,8 +164,9 @@ jobs:
           fi
           echo "Version $version is consistent."
 
-      # tauri.linux.conf.json adds the deb/rpm targets, so the shared
-      # tauri.conf.json keeps building nsis/msi on Windows unchanged.
+      # tauri.linux.conf.json adds the deb target, so the shared tauri.conf.json
+      # keeps building nsis/msi on Windows unchanged. (It listed rpm too until
+      # 2026-11-29; see the note in the matrix above for why that went.)
       - name: Build package
         run: npm run tauri:build
 
