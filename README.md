@@ -244,6 +244,8 @@ A page wider than its pane shrinks to fit rather than scrolling sideways, and th
 | Ctrl+O | Open file |
 | Ctrl+P | Print / Export PDF |
 | Ctrl+W | Close tab |
+| Alt+Shift+← / → | Move the active tab left or right |
+| ← / → / Home / End | Move between tabs (while the tab strip has focus) |
 | Escape | Dismiss search or a dialog |
 
 Shortcuts are suppressed while a modal dialog has focus. In Edit Mode, `Ctrl+F` opens the application search rather than CodeMirror's own panel, which is deliberately not installed.
@@ -484,7 +486,7 @@ The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:u
 | Unit and integration tests | `npm test` | 437 passed |
 | Native tests | `npm run test:rust` | 43 passed |
 | File association | double-click a `.md` in Explorer | launches the app with that file; second file forwards to the running window (verified: 1 process, tab added) |
-| Browser rendering check | `npm run check:ui` | 30/30 assertions against the production bundle, including replace-all, document zoom and the print output |
+| Browser rendering check | `npm run check:ui` | 33/33 assertions against the production bundle, including replace-all, document zoom, the print output and keyboard tab reordering |
 | Packaged app rendering check | `npm run check:app` | 10 passed, 1 skipped, 0 failed inside WebView2 (the skip is the restored-local-file assertion, because the session held no file tab at the time); includes the long document path that must not push the zoom controls off the status bar |
 | End-to-end session | `npm run check:e2e` | 20/20: open via `--file`, render, edit, replace, save to disk, external reload, add a comment by keyboard, confirm it renders and is written to the file, undo it, copy HTML, zoom with `Ctrl+=` and reset with `Ctrl+0` in real WebView2 (the brand must not scale, so it is the document and not the window), mode switch |
 | Security check | `npm run check:security` | 13/13: Mermaid link cannot navigate the webview, remote images are not fetched until opt-in, hostile Markdown stays inert, only canonical comment blocks are tagged (a comment cannot hide real content or reach the outline), the window still closes. Settings are restored afterwards |

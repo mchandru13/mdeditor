@@ -999,6 +999,141 @@ describe('accessibility', () => {  it('exposes named controls and a tablist', as
       expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
     });
   });
+
+  /**
+   * Alt+Shift+Arrow reorders the tab strip. Order is read from the DOM rather
+   * than from state, because the point is what the user sees.
+   */
+  describe('reordering tabs by keyboard', () => {
+    async function threeTabs() {
+      const { platform } = renderApp({
+        files: {
+          'C:\\docs\\a.md': '# A\n',
+          'C:\\docs\\b.md': '# B\n',
+          'C:\\docs\\c.md': '# C\n',
+        },
+      });
+      await act(async () => {
+        platform.dragDrop(['C:\\docs\\a.md', 'C:\\docs\\b.md', 'C:\\docs\\c.md']);
+      });
+      return screen.findAllByRole('tab');
+    }
+
+    const titles = () => screen.getAllByRole('tab').map((tab) => tab.textContent?.replace('×', '').trim());
+
+    it('moves the active tab right with Alt+Shift+ArrowRight', async () => {
+      const tabs = await threeTabs();
+      // The last opened tab is active; make the first one active and move it.
+      fireEvent.click(tabs[0]!);
+      await waitFor(() => expect(tabs[0]).toHaveAttribute('aria-selected', 'true'));
+
+      fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight', altKey: true, shiftKey: true });
+
+      await waitFor(() => {
+        expect(titles()).toEqual(['b.md', 'a.md', 'c.md']);
+      });
+    });
+
+    it('moves the active tab left with Alt+Shift+ArrowLeft', async () => {
+      const tabs = await threeTabs();
+      fireEvent.click(tabs[2]!);
+      await waitFor(() => expect(tabs[2]).toHaveAttribute('aria-selected', 'true'));
+
+      fireEvent.keyDown(tabs[2]!, { key: 'ArrowLeft', altKey: true, shiftKey: true });
+
+      await waitFor(() => {
+        expect(titles()).toEqual(['a.md', 'c.md', 'b.md']);
+      });
+    });
+
+    it('does not activate a different tab while reordering', async () => {
+      const tabs = await threeTabs();
+      fireEvent.click(tabs[0]!);
+      await waitFor(() => expect(tabs[0]).toHaveAttribute('aria-selected', 'true'));
+
+      fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight', altKey: true, shiftKey: true });
+
+      // The moved tab keeps selection; plain arrow navigation must not also fire
+      // and hand selection to the neighbour.
+      await waitFor(() => {
+        const after = screen.getAllByRole('tab');
+        expect(after[1]).toHaveAttribute('aria-selected', 'true');
+        expect(after[1]?.textContent).toContain('a.md');
+      });
+    });
+
+    it('leaves the order unchanged at the left edge', async () => {
+      const tabs = await threeTabs();
+      fireEvent.click(tabs[0]!);
+      await waitFor(() => expect(tabs[0]).toHaveAttribute('aria-selected', 'true'));
+
+      fireEvent.keyDown(tabs[0]!, { key: 'ArrowLeft', altKey: true, shiftKey: true });
+
+      // No dispatch, so no re-render: assert synchronously.
+      expect(titles()).toEqual(['a.md', 'b.md', 'c.md']);
+    });
+
+    it('leaves the order unchanged at the right edge', async () => {
+      const tabs = await threeTabs();
+      fireEvent.click(tabs[2]!);
+      await waitFor(() => expect(tabs[2]).toHaveAttribute('aria-selected', 'true'));
+
+      fireEvent.keyDown(tabs[2]!, { key: 'ArrowRight', altKey: true, shiftKey: true });
+
+      expect(titles()).toEqual(['a.md', 'b.md', 'c.md']);
+    });
+
+    it('keeps focus on the moved tab', async () => {
+      const tabs = await threeTabs();
+      fireEvent.click(tabs[0]!);
+      tabs[0]!.focus();
+
+      fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight', altKey: true, shiftKey: true });
+
+      await waitFor(() => {
+        const after = screen.getAllByRole('tab');
+        expect(after[1]).toHaveFocus();
+        expect(after[1]?.textContent).toContain('a.md');
+      });
+    });
+
+    it('still navigates on a plain arrow, which has no modifiers', async () => {
+      const tabs = await threeTabs();
+      fireEvent.click(tabs[0]!);
+      tabs[0]!.focus();
+
+      fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' });
+
+      await waitFor(() => {
+        expect(screen.getAllByRole('tab')[1]).toHaveAttribute('aria-selected', 'true');
+        // Selection moved; the order did not.
+        expect(titles()).toEqual(['a.md', 'b.md', 'c.md']);
+      });
+    });
+
+    it('does not reorder for Alt+Arrow without Shift', async () => {
+      // Alt+Arrow alone is a different gesture (CodeMirror uses it for syntax
+      // movement), and Windows uses Alt+Shift for layout switching. Requiring
+      // both modifiers keeps the combination deliberate.
+      const tabs = await threeTabs();
+      fireEvent.click(tabs[0]!);
+      await waitFor(() => expect(tabs[0]).toHaveAttribute('aria-selected', 'true'));
+
+      fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight', altKey: true });
+
+      expect(titles()).toEqual(['a.md', 'b.md', 'c.md']);
+    });
+
+    it('does not reorder for Shift+Arrow without Alt', async () => {
+      const tabs = await threeTabs();
+      fireEvent.click(tabs[0]!);
+      await waitFor(() => expect(tabs[0]).toHaveAttribute('aria-selected', 'true'));
+
+      fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight', shiftKey: true });
+
+      expect(titles()).toEqual(['a.md', 'b.md', 'c.md']);
+    });
+  });
 });
 
 /**

@@ -386,6 +386,62 @@ check(
 
 check('no page errors', errors.length === 0, errors.join(' | '));
 
+// ---- reordering tabs by keyboard -------------------------------------------
+// jsdom models focus but not layout, so this is the only place that proves the
+// moved tab really lands in its new position with focus still on it. Opened last
+// so it cannot disturb the assertions above.
+async function tabTitles() {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('[role="tab"]')].map((tab) =>
+      (tab.textContent ?? '').replace('×', '').trim(),
+    ),
+  );
+}
+
+// One more document, so there are two tabs to reorder. The toolbar button is
+// labelled "New" ("New document" is the empty-state button, not this one).
+await page.getByRole('button', { name: 'New', exact: true }).click();
+await page.waitForTimeout(400);
+const beforeMove = await tabTitles();
+
+await page.locator('[role="tab"]').first().click();
+await page.locator('[role="tab"]').first().focus();
+await page.keyboard.press('Alt+Shift+ArrowRight');
+await page.waitForTimeout(300);
+const afterMove = await tabTitles();
+
+check(
+  'Alt+Shift+ArrowRight reorders the tab strip',
+  beforeMove.length >= 2 &&
+    afterMove[0] === beforeMove[1] &&
+    afterMove[1] === beforeMove[0] &&
+    afterMove.length === beforeMove.length,
+  `${JSON.stringify(beforeMove)} -> ${JSON.stringify(afterMove)}`,
+);
+
+const movedFocus = await page.evaluate(() => {
+  const active = document.activeElement;
+  return {
+    isTab: active?.getAttribute('role') === 'tab',
+    selected: active?.getAttribute('aria-selected'),
+    text: (active?.textContent ?? '').replace('×', '').trim(),
+  };
+});
+check(
+  'focus stays on the moved tab',
+  movedFocus.isTab && movedFocus.selected === 'true' && movedFocus.text === afterMove[1],
+  JSON.stringify(movedFocus),
+);
+
+// Put the order back so a repeat run starts from the same state.
+await page.keyboard.press('Alt+Shift+ArrowLeft');
+await page.waitForTimeout(300);
+check(
+  'Alt+Shift+ArrowLeft restores the original order',
+  JSON.stringify(await tabTitles()) === JSON.stringify(beforeMove),
+  JSON.stringify(await tabTitles()),
+);
+
 await browser.close();
 
 const failed = checks.filter((entry) => !entry.ok);

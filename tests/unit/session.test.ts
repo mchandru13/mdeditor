@@ -20,6 +20,29 @@ const UI = {
 };
 
 describe('session serialization', () => {
+  /**
+   * Tab order is whatever order the caller passes, and restore hands the array
+   * straight back — so a reordered strip survives a restart with no extra work.
+   * This pins that, because it is the property that makes reordering useful.
+   */
+  it('preserves the order it is given, so reordering survives a restart', () => {
+    const make = (name: string) =>
+      createDocument({
+        title: name,
+        origin: { kind: 'file', path: `C:\\docs\\${name}`, dir: 'C:\\docs' },
+        source: name,
+        savedSource: name,
+      });
+    // Deliberately not alphabetical: any sorting on the way out would show up.
+    const docs = [make('c.md'), make('a.md'), make('b.md')];
+
+    const parsed = parseSettings(serializeSettings(docs, docs[1]!.id, UI, isDirty));
+
+    expect(parsed?.docs.map((doc) => doc.title)).toEqual(['c.md', 'a.md', 'b.md']);
+    // The active tab is recorded by index, so it must point at a.md after a move.
+    expect(parsed?.activeIndex).toBe(1);
+  });
+
   it('stores only the path for a clean file document', () => {
     const doc = createDocument({
       title: 'a.md',

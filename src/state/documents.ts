@@ -49,6 +49,7 @@ export type DocumentsAction =
   | { type: 'open'; doc: DocState; activate?: boolean }
   | { type: 'close'; id: DocId }
   | { type: 'activate'; id: DocId }
+  | { type: 'move'; id: DocId; to: number }
   | { type: 'edit'; id: DocId; source: string }
   | {
       type: 'saved';
@@ -122,6 +123,24 @@ export function documentsReducer(state: DocumentsState, action: DocumentsAction)
       if (state.activeId === action.id) return state;
       if (!state.docs.some((doc) => doc.id === action.id)) return state;
       return { ...state, activeId: action.id };
+    }
+
+    case 'move': {
+      const from = state.docs.findIndex((doc) => doc.id === action.id);
+      if (from < 0) return state;
+
+      // Clamp rather than wrap: moving the last tab "further right" should rest
+      // against the end, not reappear at the front.
+      const to = Math.max(0, Math.min(action.to, state.docs.length - 1));
+      if (to === from) return state;
+
+      const docs = [...state.docs];
+      const [moved] = docs.splice(from, 1);
+      if (!moved) return state;
+      docs.splice(to, 0, moved);
+
+      // `activeId` follows the id, so the moved tab stays active at its new index.
+      return { ...state, docs };
     }
 
     case 'edit':

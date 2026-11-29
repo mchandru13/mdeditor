@@ -1480,6 +1480,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
             activeId={documents.activeId}
             onSelect={(id) => dispatch({ type: 'activate', id })}
             onClose={(id) => void closeDocument(id)}
+            onMove={(id, to) => dispatch({ type: 'move', id, to })}
           />
         ) : null}
 

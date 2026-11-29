@@ -6,14 +6,41 @@ interface DocumentTabsProps {
   activeId: DocId | null;
   onSelect: (id: DocId) => void;
   onClose: (id: DocId) => void;
+  /**
+   * Move a tab to an absolute index. Out-of-range values are clamped by the
+   * reducer; the component only filters out moves that would change nothing.
+   */
+  onMove: (id: DocId, to: number) => void;
 }
 
 /** ARIA tablist with roving tabindex and per-tab modified indicators. */
-export function DocumentTabs({ docs, activeId, onSelect, onClose }: DocumentTabsProps) {
+export function DocumentTabs({ docs, activeId, onSelect, onClose, onMove }: DocumentTabsProps) {
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (docs.length === 0) return;
     const index = docs.findIndex((doc) => doc.id === activeId);
     if (index < 0) return;
+
+    // Alt+Shift+Arrow reorders the active tab. This must come first, or the
+    // plain-arrow branch below would also treat it as navigation and move focus
+    // to a neighbouring tab at the same time as reordering.
+    //
+    // Scope note: this lives here rather than in useShortcuts because the editor
+    // binds Shift-Alt-ArrowLeft to selectSyntaxLeft. Reordering only makes sense
+    // while the tab strip has focus, so keeping it here avoids a guard for "not
+    // in the editor" and cannot fire mid-selection.
+    const isMoveKey =
+      event.altKey && event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight');
+    if (isMoveKey) {
+      event.preventDefault();
+      const current = docs[index];
+      if (!current) return;
+      const delta = event.key === 'ArrowLeft' ? -1 : 1;
+      // The reducer clamps too, but skipping the dispatch at the ends keeps a
+      // "move left" on the leftmost tab from re-rendering for nothing.
+      const to = index + delta;
+      if (to >= 0 && to < docs.length) onMove(current.id, to);
+      return;
+    }
 
     let nextIndex = index;
     if (event.key === 'ArrowRight') nextIndex = (index + 1) % docs.length;

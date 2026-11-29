@@ -123,3 +123,116 @@ describe('documents reducer', () => {
     expect(state.docs[0]?.scroll.editor).toBe(0);
   });
 });
+
+/**
+ * Tab order is the `docs` array and nothing else, so reordering is a splice. It
+ * must not disturb the active tab, the contents, or identity when it is a no-op —
+ * callers skip re-render on an unchanged state object.
+ */
+describe('reordering tabs', () => {
+  /** Three documents in a known order: a, b, c. */
+  function threeDocs() {
+    const docs = [fileDoc('a.md', '# A'), fileDoc('b.md', '# B'), fileDoc('c.md', '# C')];
+    let state = emptyDocumentsState();
+    for (const doc of docs) state = documentsReducer(state, { type: 'open', doc });
+    return { state, docs };
+  }
+
+  const order = (state: ReturnType<typeof emptyDocumentsState>) =>
+    state.docs.map((doc) => doc.title);
+
+  it('moves the active tab right by one', () => {
+    const { state, docs } = threeDocs();
+    const moved = documentsReducer(state, { type: 'move', id: docs[0]!.id, to: 1 });
+
+    expect(order(moved)).toEqual(['b.md', 'a.md', 'c.md']);
+  });
+
+  it('moves the active tab left by one', () => {
+    const { state, docs } = threeDocs();
+    const moved = documentsReducer(state, { type: 'move', id: docs[2]!.id, to: 1 });
+
+    expect(order(moved)).toEqual(['a.md', 'c.md', 'b.md']);
+  });
+
+  it('moves a tab to the first and last position', () => {
+    const { state, docs } = threeDocs();
+    const toFirst = documentsReducer(state, { type: 'move', id: docs[2]!.id, to: 0 });
+    expect(order(toFirst)).toEqual(['c.md', 'a.md', 'b.md']);
+
+    const toLast = documentsReducer(state, { type: 'move', id: docs[0]!.id, to: 2 });
+    expect(order(toLast)).toEqual(['b.md', 'c.md', 'a.md']);
+  });
+
+  it('clamps a target below zero to the first position', () => {
+    const { state, docs } = threeDocs();
+    const moved = documentsReducer(state, { type: 'move', id: docs[1]!.id, to: -5 });
+
+    expect(order(moved)).toEqual(['b.md', 'a.md', 'c.md']);
+  });
+
+  it('clamps a target past the end to the last position', () => {
+    const { state, docs } = threeDocs();
+    const moved = documentsReducer(state, { type: 'move', id: docs[0]!.id, to: 99 });
+
+    expect(order(moved)).toEqual(['b.md', 'c.md', 'a.md']);
+  });
+
+  it('returns the identical state for a move that changes nothing', () => {
+    const { state, docs } = threeDocs();
+
+    // Identity, not just equality: `App` re-renders on a new object, and the
+    // other no-op branches in this reducer all return `state` itself.
+    expect(documentsReducer(state, { type: 'move', id: docs[1]!.id, to: 1 })).toBe(state);
+    // A clamped move that lands where the tab already is must be a no-op too.
+    expect(documentsReducer(state, { type: 'move', id: docs[0]!.id, to: -1 })).toBe(state);
+    expect(documentsReducer(state, { type: 'move', id: docs[2]!.id, to: 99 })).toBe(state);
+  });
+
+  it('returns the identical state for an unknown id', () => {
+    const { state } = threeDocs();
+    expect(documentsReducer(state, { type: 'move', id: 'doc-nope', to: 0 })).toBe(state);
+  });
+
+  it('keeps the same tab active after a move', () => {
+    const { state, docs } = threeDocs();
+    const activeBefore = state.activeId;
+    expect(activeBefore).toBe(docs[2]!.id);
+
+    const moved = documentsReducer(state, { type: 'move', id: docs[2]!.id, to: 0 });
+
+    expect(moved.activeId).toBe(activeBefore);
+    // ...and it is now first, so the id and the index have diverged.
+    expect(moved.docs[0]?.id).toBe(activeBefore);
+  });
+
+  it('carries document contents with their ids', () => {
+    const { state, docs } = threeDocs();
+    const moved = documentsReducer(state, { type: 'move', id: docs[0]!.id, to: 2 });
+
+    // The source must travel with the document, not stay at the old index.
+    expect(moved.docs.map((doc) => [doc.title, doc.source])).toEqual([
+      ['b.md', '# B'],
+      ['c.md', '# C'],
+      ['a.md', '# A'],
+    ]);
+  });
+
+  it('preserves dirty state across a move', () => {
+    const { state, docs } = threeDocs();
+    const edited = documentsReducer(state, { type: 'edit', id: docs[0]!.id, source: '# A changed' });
+    const moved = documentsReducer(edited, { type: 'move', id: docs[0]!.id, to: 2 });
+
+    const movedFirst = moved.docs[2];
+    expect(movedFirst?.title).toBe('a.md');
+    expect(isDirty(movedFirst!)).toBe(true);
+  });
+
+  it('leaves a single-document list unchanged', () => {
+    const doc = fileDoc('only.md', '# only');
+    const state = documentsReducer(emptyDocumentsState(), { type: 'open', doc });
+
+    expect(documentsReducer(state, { type: 'move', id: doc.id, to: 0 })).toBe(state);
+    expect(documentsReducer(state, { type: 'move', id: doc.id, to: 3 })).toBe(state);
+  });
+});

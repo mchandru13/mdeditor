@@ -155,18 +155,33 @@ through a `Compartment`, so toggling does not recreate the view.
 The empty state now leads with **New document** (primary), followed by Browse,
 Open a URL and Paste from clipboard.
 
-### 1.3 Drag to reorder tabs
+### 1.3 Reorder tabs
 
 **Problem.** Tabs can be selected with the mouse and with Left/Right/Home/End,
-but not reordered. Notepad++ users expect drag-reordering once many documents
-are open.
+but not reordered. Notepad++ users expect reordering once many documents are
+open.
 
-**Proposal.** Either pointer-based dragging, or (cheaper and more accessible)
-`Alt+Shift+Left/Right` to move the active tab. The reducer already stores tab
-order as an array, so this is a `move` action plus tests.
+**Done 2026-11-29, keyboard variant.** `Alt+Shift+←/→` moves the active tab one
+position. The reducer gained a `move` action (absolute target index, clamped,
+identity-preserving on a no-op); `DocumentTabs` handles the keys in its existing
+tablist handler; order is the `docs` array, so it survives a restart with no
+extra work.
 
-**Scope.** ~1 hour for the keyboard variant, ~2 hours including drag with an
-accessible fallback.
+Deliberately **not** done: pointer dragging. It needs an accessible fallback to
+be worth having, and the keyboard variant covers the stated need. Keys are scoped
+to the tab strip rather than `useShortcuts` because the editor binds
+`Shift-Alt-ArrowLeft` to `selectSyntaxLeft` — a window-level handler would fire
+mid-selection.
+
+Tests: 11 reducer cases (moves, clamping, no-op identity, contents travelling
+with ids, dirty state), 9 integration cases (both directions, both edges, modifier
+discipline, focus, and that plain arrows still navigate), 1 persistence case, and
+a `check:ui` assertion in real Chromium that the strip actually reorders and focus
+follows the moved tab. Verified the tests can fail by reintroducing the two bugs
+they guard (missing modifier check; missing clamp).
+
+**Remaining, if ever wanted:** ~2 hours for pointer dragging with an accessible
+fallback.
 
 ### 1.4 The toolbar overflows at the minimum window width
 
@@ -554,8 +569,8 @@ through `PATH`; and `xdg-mime query filetype` as a MIME oracle when it degrades 
    export dialog's appearance, filter, default name and write, and a PDF holding
    every page marker. Where possible it was scripted rather than clicked; see
    `manual-check/README.md` for how each was established.
-2. **Tab reordering via keyboard (§1.3)** — the next real task, ~1 hour: a `move`
-   action in the reducer plus tests.
+2. ~~Tab reordering via keyboard (§1.3).~~ **Done 2026-11-29** — `Alt+Shift+←/→`,
+   with reducer, integration, persistence and real-browser coverage.
 3. Thin the menu/toolbar duplication (§1.5) if it bothers you in daily use.
 4. ~~Linux packaging for Ubuntu 22.04/24.04 and EL9.~~ **Done 2026-11-29**, for
    Ubuntu only: the `assetOrigin()` fix, the `.deb`, the release job and
