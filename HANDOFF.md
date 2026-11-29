@@ -1,10 +1,12 @@
 # Handoff — mdeditor
 
-Written 2026-11-29. Read this first, then only the files you need.
+Written 2026-11-29, updated after the Linux packaging session. Read this first,
+then only the files you need.
 
 ## What this is
 
-A local-first Markdown viewer/editor for Windows: Tauri 2 + Rust + React/TS.
+A local-first Markdown viewer/editor: Tauri 2 + Rust + React/TS. Fully supported
+and fully automated on Windows; Linux packages exist but have never been run.
 Repo root: `D:\Work\GitHub\REA\mdeditor`, branch `master`, remote
 `github.com/mchandru13/mdeditor`.
 
@@ -21,22 +23,22 @@ actually mattered in this repo:
 | Item | Value |
 |---|---|
 | Released | **v1.1.4** (tag `v1.1.4` → `f37b593`) |
-| `master` HEAD | `3a43839` (one commit *after* the tag; see below) |
+| `master` HEAD | `8b1efb1` — three commits past the tag, all Linux packaging work |
 | Version (3 files) | 1.1.4 — `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` |
-| Tests | **437 Vitest**, **43 Rust** |
+| Tests | **441 Vitest**, **43 Rust** |
 | Installed copy | `%LOCALAPPDATA%\Markdown Editor\mdeditor.exe`, 1.1.4, built 2026-11-29 00:59 |
-| Uncommitted | `ROADMAP.md` (Linux feasibility & decision, §4a) and `HANDOFF.md` (this file) |
-| CI on `master` | green |
+| Uncommitted | nothing; the tree is clean |
+| CI on `master` | **not yet seen** — the Linux CI job added in `8b1efb1` has never run |
 
-`v1.1.4` points at `f37b593`, not the current HEAD. The extra commit
-`3a43839` fixes `check:ui` (it assumed the app starts in Split Mode; 1.1.4 made
-Read the default). The published installers are unaffected — only a test script
-changed. Do not force-move the tag.
+`v1.1.4` points at `f37b593`, not the current HEAD. The commits after it are
+`3a43839` (fixes `check:ui` assuming Split Mode) and three Linux-packaging
+commits. The published installers are unaffected — no shipped code has changed.
+Do not force-move the tag, and do not bump the version without releasing.
 
 ## Commands
 
 ```bash
-npm test                 # 437 Vitest
+npm test                 # 441 Vitest
 npm run test:rust        # 43 cargo
 npm run typecheck && npm run lint && npm run build
 npm run tauri:build      # ~3.5 min; produces NSIS + MSI + the exe
@@ -44,6 +46,7 @@ npm run check:ui         # needs `npm run preview` (vite preview, :4173)
 npm run check:app        # packaged app over CDP
 npm run check:e2e
 npm run check:security   # restores settings.json itself
+npm run check:linux      # needs tauri-driver + WebKitWebDriver + a display; see below
 ```
 
 Releasing: bump all three version files → tag `vX.Y.Z` → `git push origin master
@@ -69,35 +72,34 @@ Key files: `src/lib/page.ts` (geometry, pure), `src/components/Toolbar/PageContr
 `src/components/Viewer/Viewer.tsx` (measures pane via ResizeObserver, writes the
 sheet inline), `src/lib/exportHtml.ts` (`pageContentChars`), `src/styles/{tokens,viewer,print,app}.css`.
 
-## Next task (decided, not yet started)
+## Linux packaging (in progress — the blocker is a machine, not code)
 
-**Linux packaging: Ubuntu 22.04/24.04 + EL9. Nothing older.**
-Full detail is in `ROADMAP.md` §4a (uncommitted). Summary of the decision:
+Decision unchanged: **Ubuntu 22.04/24.04 + EL9, nothing older.** Full detail in
+`ROADMAP.md` §4a. What is done (commits `295df0b`, `c8708f1`, `8b1efb1`):
 
-- **Supported**: Ubuntu 22.04 & 24.04 LTS; RHEL 9 / Rocky 9 / AlmaLinux 9 /
-  Oracle Linux 9. Roughly a 2022–2032 support window.
-- **Two container builds, not one**: `.deb` on `ubuntu:22.04`, `.rpm` on
-  `rockylinux:9`. Ubuntu 22.04 glibc is **2.35**, EL9 is **2.34** — Ubuntu's is
-  newer, so no single binary serves both.
-- **Flatpak is the escape hatch** for anyone on an older distro (it ships
-  WebKitGTK + glibc in its runtime). **AppImage is deliberately excluded** — it
-  bundles neither, so it fails confusingly on old hosts.
-- **Excluded by decision**: RHEL 7 (glibc 2.17; WebKitGTK 4.1 does not exist for
-  it), EL8 (would need a third baseline), Ubuntu 20.04 (only `webkit2gtk-4.0`).
-- Effort: 2–3 days for `.deb` + `.rpm` + CI; a further 2–3 days for Flatpak.
-  Still open for the user: whether Flatpak is wanted now or later.
+- **`assetOrigin()` fixed.** It was wrong for Linux — Tauri uses
+  `http://asset.localhost` on Windows/Android only (`tauri/src/protocol/mod.rs`),
+  `asset://localhost` elsewhere. It now probes `convertFileSrc` instead of
+  reading the user agent, with `tests/unit/platform-asset-origin.test.ts`.
+  **The CSP needed no change**, contrary to the original brief: `asset:` was
+  already in `img-src`/`connect-src` and a scheme-source matches
+  `asset://localhost`. Do not "fix" that again.
+- **`.deb`/`.rpm` packaging wired.** Targets live in
+  `src-tauri/tauri.linux.conf.json`, not the shared config, because the Windows
+  CLI only offers `msi`/`nsis`. Release builds `.deb` on `ubuntu:22.04` and
+  `.rpm` on `rockylinux:9`, then publishes from a separate job.
+- **`npm run check:linux`** is the Linux behavioural check, over WebDriver
+  (`tauri-driver` + `WebKitWebDriver`), because CDP is Chromium-only and Linux
+  runs WebKitGTK. It runs in **CI**, deliberately not in the release workflow.
 
-**Fix this first — it is a Linux bug, not a packaging task:**
-`src/platform/tauri.ts` `assetOrigin()` returns `http://asset.localhost` for
-Windows *or* Linux, but Tauri uses that only on Windows/Android; Linux uses
-`asset://localhost` (`tauri-2.12.7/src/webview/mod.rs:2708`). The CSP in
-`tauri.conf.json` also only allows the `http://` form. On Linux, every relative
-image would be blocked. Fix both, with a unit test for the mapping rather than a
-user-agent string check.
+**Nothing Linux has actually been run.** No `.deb` or `.rpm` has been built, and
+the container jobs have never executed. §4a.7 lists exactly what is unverified;
+read it before trusting any of the above.
 
-Other required changes are enumerated in `ROADMAP.md` §4a.2: bundle targets
-(`["deb","rpm"]`), a Linux CI matrix job on `ubuntu-22.04` (not `-latest`), and
-Linux equivalents for the CDP-driven packaged checks.
+**The next real step needs a Linux box** (a VM, a CI run, or `docker run`):
+build the `.deb`, install it, run `npm run check:linux`, and open a document
+with a relative image. That single run would settle more than any further
+editing here. Flatpak is deliberately deferred (§4a.4).
 
 ## Hard-won context worth not rediscovering
 
@@ -121,7 +123,17 @@ Linux equivalents for the CDP-driven packaged checks.
   committed at the time). Revert your own edits by editing them back, or commit first.
 - **Probes pollute `%APPDATA%\com.rea.mdeditor\settings.json`** — tabs,
   `tocVisible`, mode. Snapshot the *whole* file and restore it, not just the
-  document list.
+  document list. `check:linux` now moves the whole file aside and puts it back.
+- **`tauri-driver` dropped the `--file` argument on Windows** (seen
+  2026-11-29). Spawning `mdeditor.exe --file <doc>` directly over CDP opens the
+  tab; the same launch through `tauri-driver` opened **no tabs at all**. The app
+  is fine; the argument did not survive WebDriver. Linux uses a different
+  forwarding path and may be unaffected — but if `check:linux` reports
+  *"the launched document has a tab — tabs: none"*, this is why, and it does not
+  mean the asset protocol is broken.
+- **The app restores its previous session on launch**, so a packaged check that
+  assumes `--file` lands in front will read whatever the user had open. Isolate
+  `settings.json` before concluding anything about what the app opened.
 - Two tests (`replace in split mode`, `page.test.tsx`) flake occasionally in a
   full parallel run only; they pass alone and in repeated full runs. Signature is
   RTL's 1 s async timeout under 30 parallel jsdom environments. Not yet fixed.
@@ -141,6 +153,10 @@ scripts/                 packaged checks; browser-check.mjs is `check:ui`
 
 ## Working tree convention
 
-Everything is currently committed except `ROADMAP.md` and `HANDOFF.md`. If you add probes, put
-them in `scripts/tmp-*.mjs`, delete them, and confirm `git status` is clean —
-lint fails the build on a stray `tmp-*.mjs` outside `scripts/`.
+Everything is committed; keep it that way. If you add probes, put them in
+`scripts/tmp-*.mjs`, delete them, and confirm `git status` is clean — lint fails
+the build on a stray `tmp-*.mjs` outside `scripts/`. Note that `scripts/*.mjs`
+is now near ESLint's default-project file cap (raised to 20 in
+`eslint.config.js`); a new script there is fine, but if lint suddenly reports
+*"Too many files have matched the default project"*, that cap is the cause, not
+your code.
