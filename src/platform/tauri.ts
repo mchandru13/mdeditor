@@ -55,10 +55,24 @@ function subscription<P>(
   };
 }
 
-function assetOrigin(): string {
-  return navigator.userAgent.includes('Windows') || navigator.userAgent.includes('Linux')
-    ? 'http://asset.localhost'
-    : 'asset://localhost';
+/** A path no document can be: only its origin is read back. */
+const ORIGIN_PROBE = '/mdeditor-asset-origin-probe';
+
+/**
+ * The origin `convertFileSrc` will use, discovered by asking it.
+ *
+ * Tauri chooses that origin with a compile-time check, not anything the
+ * frontend can read: `http://{protocol}.localhost` on Windows and Android,
+ * `{protocol}://localhost` everywhere else (`tauri/src/protocol/mod.rs`).
+ * Reading `navigator.userAgent` guessed wrong for Linux — it took the Windows
+ * form, so every relative image URL named an origin Linux does not serve.
+ *
+ * Probing with the same function that builds the real URLs keeps the two from
+ * disagreeing; it is pure string formatting, so there is no failure to handle.
+ */
+export function assetOrigin(convert: (path: string) => string = convertFileSrc): string {
+  const url = convert(ORIGIN_PROBE);
+  return url.slice(0, url.lastIndexOf('/'));
 }
 
 export function createTauriPlatform(): Platform {
