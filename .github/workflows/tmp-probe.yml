@@ -1,0 +1,25 @@
+name: Probe
+
+# Throwaway: does a `#` comment between backslash-continued lines break the
+# step's shell invocation in a container job?
+on: workflow_dispatch
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    container: rockylinux:9
+    steps:
+      - name: A - plain multiline, no comment
+        run: |
+          echo "A ok"
+          dnf install -y file \
+            wget \
+            which
+
+      - name: B - comment inside a continuation
+        run: |
+          echo "B starting"
+          dnf install -y \
+            # this comment sits inside the continuation
+            curl-minimal \
+            tree
