@@ -127,7 +127,19 @@ jobs:
       # single line of this repository is read.
       - name: Install the tools the next steps need
         run: |
-          apt-get update
+          # The image points apt at http://archive.ubuntu.com, which has been
+          # unreachable from these runners at times - port 80 timing out while
+          # https:// worked everywhere else (checkout, npm and docker pull all
+          # succeeded). Try the mirror as configured, and fall back to https,
+          # which is the same archive without the port-80 dependency. The retry
+          # is not the fix for a genuine outage, but it costs one round trip and
+          # turns a hard failure into a warning when only port 80 is blocked.
+          if ! apt-get update; then
+            echo "::warning::apt over http failed; retrying over https"
+            sed -i 's|http://archive.ubuntu.com|https://archive.ubuntu.com|g; s|http://security.ubuntu.com|https://security.ubuntu.com|g' \
+              /etc/apt/sources.list
+            apt-get update
+          fi
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git ca-certificates curl
 

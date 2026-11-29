@@ -101,7 +101,14 @@ jobs:
       # anything in this repository.
       - name: Install the tools the next steps need
         run: |
-          apt-get update
+          # See the same step in ci.yml: fall back to https when the http mirror
+          # is unreachable, which has happened on these runners.
+          if ! apt-get update; then
+            echo "::warning::apt over http failed; retrying over https"
+            sed -i 's|http://archive.ubuntu.com|https://archive.ubuntu.com|g; s|http://security.ubuntu.com|https://security.ubuntu.com|g' \
+              /etc/apt/sources.list
+            apt-get update
+          fi
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git ca-certificates curl
 
