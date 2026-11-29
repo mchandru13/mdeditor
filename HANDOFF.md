@@ -107,13 +107,21 @@ packages WebKitGTK 4.0 (`webkit2gtk3`), and Tauri 2 needs the 4.1 ABI —
 `dnf provides '*/libwebkit2gtk-4.1.so*'` finds nothing with AppStream, CRB and
 EPEL enabled. The RPM matrix entry was removed rather than left failing; §4a.3
 has the evidence. **So the "Ubuntu + EL9" decision no longer holds for EL9** and
-needs a product decision (drop EL9, or reach it by Flatpak). No package has been
-installed with `apt`, so `.desktop`, MIME and file association are also still
-unverified.
+needs a product decision (drop EL9, or reach it by Flatpak).
 
-**Next, in order:** decide the EL9 question; install the `.deb` on a real machine
-and check the file association with `xdg-mime query default text/markdown`; then,
-if the RHEL family still matters, Flatpak is the route (§4a.4).
+The installed-package step is wired into CI and `apt install` worked: the package
+installs as `markdown-editor` to `/usr/bin/mdeditor`, with
+`/usr/share/applications/Markdown Editor.desktop` declaring
+`MimeType=text/markdown` and `Icon=mdeditor`. The remaining assertions (Exec on
+PATH, `xdg-mime` resolution, icon file, then `check:linux` against the installed
+binary) have not yet gone green — the last attempt was blocked by
+`archive.ubuntu.com` being unreachable from the runner, which also broke the
+unmodified release workflow at the same step. Re-run CI; that step is expected to
+pass now.
+
+**Next, in order:** confirm CI is green (the network outage is not a code
+problem); decide the EL9 question; if the RHEL family still matters, Flatpak is
+the route (§4a.4).
 
 ## Hard-won context worth not rediscovering
 

@@ -449,7 +449,7 @@ some still has not.
   shell step was executed against fake artifacts named as the real ones are.
 - `check:security` 13/13 against the packaged Windows build.
 
-**Run and passing, on Linux (CI run 46231526058, `ubuntu:22.04` container):**
+**Run and passing, on Linux (CI run 46238149589 / release 46238153903):**
 
 - **The `.deb` builds and is well-formed.** 11.00 MiB,
   `Package: markdown-editor`, `Version: 1.1.4`, `Architecture: amd64`,
@@ -475,22 +475,42 @@ some still has not.
   rather than a gap. §4a.3 has the evidence: EL9 ships only WebKitGTK 4.0 and
   Tauri 2 links `webkit2gtk-4.1`. The RPM job was removed from the release
   workflow on 2026-11-29 rather than left failing.
-- **No package has been installed with `apt`.** The check runs the build output
-  from `target/release`, not an installed package. The `.desktop` entry, MIME
-  registration, file association and any post-install script have never been
-  exercised — only the control metadata (read with `dpkg-deb -I`) has.
+- **The installed package.** `apt install ./…deb` is wired into CI and **ran
+  successfully**: the package installs as `markdown-editor` to `/usr/bin/mdeditor`,
+  and the desktop entry is `/usr/share/applications/Markdown Editor.desktop` —
+  named from `productName`, so it contains a space. Its contents were seen:
+
+  ```ini
+  Exec=mdeditor
+  MimeType=text/markdown
+  Icon=mdeditor
+  Type=Application
+  StartupWMClass=mdeditor
+  ```
+
+  So `MimeType=text/markdown` is declared and the binary is where it should be.
+  **Not yet asserted green:** the full step (Exec-on-PATH, `xdg-mime` resolving a
+  `.md` to `text/markdown`, `Icon=` resolving to an installed file, then running
+  `check:linux` against `/usr/bin/mdeditor`). It passed every assertion up to the
+  `Exec` one, which was a bug in the check (see below), and the run after that fix
+  was blocked by a runner network outage rather than by the package.
+- **No MIME XML is shipped.** The association lives only in the desktop entry's
+  `MimeType=`. That is sufficient for the standard `text/markdown`, but it means
+  there is no `.xml` to widen if a desktop expects `text/x-markdown` — the
+  association would have to come from `bundle.fileAssociations.mimeType` instead.
 - **The print path** (`window.print()`) has no Linux verification.
 - **Linux underneath WebKitGTK in general.** The search highlight (CSS Custom
   Highlight with a `<mark>` fallback) and `overflow: clip` on `.workspace` are
   both WebKit-sensitive and neither has been checked. The smoke check covers the
   preview and the asset protocol, not those.
 
-**Three bugs in the check itself were found and fixed by running it** — a timing
-race that read the tab before `--file` was handled, `Number(x) || -1` turning a
-real match at index 0 into a miss, and a measurement taken mid-transition
-(`browser-check.mjs`, a different check). Worth remembering that passing on
-Windows proved none of them: the second only appeared on Linux, where the
-fixture was the only tab, and the third only on a loaded machine.
+**Bugs in the checks themselves, found only by running them:** a timing race that
+read the tab before `--file` was handled; `Number(x) || -1` turning a real match
+at index 0 into a miss; a measurement taken mid-transition in `browser-check.mjs`;
+`set -o pipefail` under `sh` (dash); "exactly one .desktop in
+/usr/share/applications" when the container already had `python3.10.desktop`; and
+treating `Exec=mdeditor` as a path when the Desktop Entry spec resolves it
+through `PATH`. None of these were visible by reading the code.
 
 ---
 
