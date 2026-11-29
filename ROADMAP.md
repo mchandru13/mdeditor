@@ -248,12 +248,147 @@ without agreeing to change the product.
 
 ---
 
+## 4a. Linux: Ubuntu and Red Hat feasibility (deferred)
+
+Requested as a future extension. This section records what was checked on
+2026-11-29, so the work does not start from guesses. **Nothing here is
+implemented.**
+
+The decision, taken after that investigation: **support the 2022-and-newer
+distributions only** — Ubuntu 22.04/24.04 and the EL9 family — and do not support
+older Linux. §4a.5 records the reasoning for what is excluded.
+
+### 4a.1 What already works
+
+The application code is more portable than its Windows-only packaging suggests.
+Checked by reading the tree, not assumed:
+
+- **No Windows APIs anywhere.** `grep` for `cfg(windows)`, `winapi`, `windows::`
+  and COM/`with_webview` across `src-tauri/src/` returns nothing. The only
+  Windows reference is `#![cfg_attr(not(debug_assertions), windows_subsystem =
+  "windows")]` in `main.rs`, which is inert on other platforms.
+- **No OpenSSL dependency.** `reqwest` uses `rustls-tls`, so the usual
+  `libssl-dev` requirement for Linux does not apply. Tauri's own official
+  prerequisite list still names it, but this crate graph does not link it.
+- **Rust 1.77 minimum** (`rust-version` in `Cargo.toml`) — a toolchain that is
+  trivial to install on any of the target distributions via `rustup`.
+- **Plugins are cross-platform**: dialog, opener, clipboard-manager and
+  single-instance all ship Linux backends. `capabilities/default.json` needs no
+  change.
+- **The frontend is platform-neutral.** No `navigator.platform` branching except
+  the modifier key in `useShortcuts` (which already handles macOS) and
+  `assetOrigin()` in `platform/tauri.ts` — see the first defect below.
+
+### 4a.2 What must change
+
+1. **`assetOrigin()` is wrong for Linux, and so is the CSP.** `platform/tauri.ts`
+   returns `http://asset.localhost` when the user agent mentions *Windows or
+   Linux*, and `tauri.conf.json` only allows `asset:` and
+   `http://asset.localhost` in `img-src`/`connect-src`. Tauri's own source
+   (`tauri-2.12.7/src/webview/mod.rs:2697`) uses `http://asset.localhost` on
+   **Windows and Android only**, and `asset://localhost` everywhere else. As
+   written, every relative image in a local document would be blocked on Linux.
+   Fix: return `asset://localhost` for Linux, and add `asset://localhost` to the
+   CSP alongside the existing entry. This is a small, testable change and should
+   land with a unit test for the mapping rather than a user-agent string check —
+   a compile-time or capability-derived origin would be sturdier than reading
+   `navigator.userAgent`.
+2. **Bundle targets and icons.** `bundle.targets` is `["nsis", "msi"]`, and
+   `bundle.icon` lists only `.png`/`.ico`. Linux needs `["deb", "rpm"]` for the
+   two packaged targets decided in §4a.3 — **not `appimage`**, which is excluded
+   in §4a.4 — and must keep the PNGs; `npm run icon` already generates them from
+   `design/icon-master.svg`, so no new artwork is required. Flatpak is delivered
+   by its own manifest, not through Tauri's bundle targets.
+3. **File association.** `bundle.fileAssociations` is platform-neutral and Tauri
+   emits a `.desktop` entry and MIME registration from it for deb/rpm. `.md` is
+   commonly `text/markdown`; some desktops expect `text/x-markdown`, so the
+   declaration may need widening. Verify with `xdg-mime query default
+   text/markdown` rather than assuming.
+4. **Release workflow.** `.github/workflows/release.yml` is a single
+   `windows-latest` job, and `scripts/menu-check.ps1` is PowerShell. Linux needs
+   a second matrix job on `ubuntu-22.04` (not `ubuntu-latest`, which tracks a
+   newer glibc and would raise the minimum). `check:ui` needs Chromium on the
+   runner, not Edge.
+5. **Manual checks that only exist for Windows.** `check:app`, `check:e2e` and
+   `check:security` drive `mdeditor.exe` over CDP; they need an equivalent on
+   Linux, and the print path (`window.print()`) has no Linux verification at all.
+
+### 4a.3 Support matrix (decided)
+
+Supported: **Ubuntu 22.04 and 24.04 LTS**, and **RHEL 9 / Rocky 9 / AlmaLinux 9 /
+Oracle Linux 9**. Nothing older. That is a support window of roughly 2022–2032.
+
+| Artifact | Built on | Runs on | Why that baseline |
+|---|---|---|---|
+| `.deb` | `ubuntu:22.04` container | Ubuntu 22.04 and 24.04; Mint 21/22, Pop!\_OS 22.04/24.04, Debian 12 | 22.04 is the oldest supported target, so it sets the glibc floor (2.35) |
+| `.rpm` | `rockylinux:9` container | RHEL 9, Rocky 9, AlmaLinux 9, Oracle Linux 9 | EL9's glibc is **2.34**, so a 22.04-built binary would refuse to start — the RPM must be built on EL9 |
+| Flatpak (later) | freedesktop/GNOME runtime | any distro with a recent kernel and `flatpak` | The runtime carries WebKitGTK and a pinned glibc, so it does not depend on the host's libraries at all |
+
+Verified from package archives and the Tauri source, not assumed:
+
+- `libwebkit2gtk-4.1-dev` — required by Tauri 2 — is packaged for jammy and noble
+  (WebKitGTK 2.44–2.52 on amd64). Ubuntu 20.04 ships only `4.0`, which is why it
+  is out.
+- Ubuntu 22.04 glibc is **2.35**, EL9 is **2.34**. Ubuntu's is newer, so there is
+  no single Linux binary that is both a `.deb` and an RPM — see §4a.4.
+
+### 4a.4 What the two builds imply
+
+- **Two container builds, not one.** A `.deb` built on 24.04 will not start on
+  22.04; an RPM built on Ubuntu will not start on EL9. The matrix is two
+  ~15-line CI jobs, not a clever single artifact.
+- **The glibc floor comes from the build machine, not the code.** Whatever the
+  oldest supported target is, that is the only correct build baseline. Record the
+  floor in the README when this ships.
+- **Flatpak is the answer for older distributions, AppImage is not.** Flatpak
+  ships the freedesktop runtime, which includes WebKitGTK and glibc, so one
+  artifact works on anything with `flatpak` installed — including RHEL 7. AppImage
+  bundles *some* libraries but not glibc or WebKitGTK, so on an old host it fails
+  confusingly instead of working. `.deb` and `.rpm` are the supported paths;
+  Flatpak is the escape hatch; **AppImage is deliberately not offered.**
+
+### 4a.5 What is excluded, and why
+
+Not supported, by decision rather than by accident:
+
+| Excluded | Reason |
+|---|---|
+| **RHEL 7** | glibc **2.17** (2012). Tauri 2 needs WebKitGTK 4.1, which is not packaged for RHEL 7; its WebKitGTK is the 4.0-era line, frozen with the platform in Extended Life Support. A modern Rust binary will not start against 2.17 either. Supporting it would mean an ancient toolchain, a backport of WebKitGTK 4.1, or a different webview — a product change, not packaging. The Flatpak covers anyone who genuinely needs it. |
+| **RHEL 8 / Rocky 8 / Alma 8** | glibc 2.28. Achievable (EPEL 8 carries `webkit2gtk4.1`) but it needs a *third* build baseline, and the platform is in its final lifecycle years. Cost outweighs reach. |
+| **Ubuntu 20.04 and earlier** | Only `webkit2gtk-4.0`; Tauri 2 targets 4.1. Also out of standard support. |
+
+If a customer requires one of these, the answer is the Flatpak, not a new build
+baseline.
+
+### 4a.6 Not verified yet
+
+Needed before planning dates, and it needs a real install rather than reasoning:
+
+- How the app behaves under **WebKitGTK rather than WebView2**. Two specific
+  areas: the search highlight, which uses the CSS Custom Highlight API with a
+  `<mark>` fallback, and `overflow: clip` on `.workspace` (§1.4 and the 1.1.4
+  notes) — both have WebKit-specific behaviour.
+- Whether EL9's `webkit2gtk4.1` is current enough for the Rust `webkit2gtk`
+  bindings this crate graph resolves.
+- The Flatpak sandbox and file access. The asset protocol is scoped by
+  `allow_asset_dir` at runtime; under Flatpak that has to be reconciled with the
+  portal, and the per-document *Load images* path has to be re-checked.
+
+Effort estimate: **2–3 days** for the `.deb` + `.rpm` matrix including the
+`assetOrigin()` fix (§4a.2 item 1) and CI wiring; **a further 2–3 days** for
+Flatpak done properly.
+
+---
+
 ## 5. If work resumes, do it in this order
 
 1. Verify the three native dialogs by hand and record the result (§3).
 2. Tab reordering via keyboard (§1.3).
 3. Thin the menu/toolbar duplication (§1.5) if it bothers you in daily use.
-4. Only then consider the performance work in §2, with a measurement plan first.
+4. Linux packaging for Ubuntu 22.04/24.04 and EL9 (§4a). Start with the
+   `assetOrigin()` fix, which is a defect on Linux rather than a packaging task,
+   then the two container builds in §4a.3. Flatpak afterwards (§4a.4).
+5. Only then consider the performance work in §2, with a measurement plan first.
 
 Every item above must leave `npm test`, `npm run test:rust`, `npm run typecheck`,
 `npm run lint` and `npm run build` green, and re-run `check:menu`, `check:ui`,
