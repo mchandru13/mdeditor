@@ -412,57 +412,55 @@ Flatpak done properly.
 
 ### 4a.7 What was actually verified (2026-11-29)
 
-Recorded because the distinction matters: the JavaScript changes are covered by
-tests that were run, and the packaging is not.
+Recorded because the distinction matters: some of this has now been run, and
+some still has not.
 
-**Run and seen passing** on the Windows development machine:
+**Run and passing, on Windows:**
 
 - `npm test` — 441 tests, twice in a row. The `assetOrigin` mapping test fails
   against the previous implementation and passes against the new one, which was
   checked by temporarily restoring the old body.
 - `npm run typecheck`, `npm run lint`, `npm run build`.
 - The release workflow YAML parses, and the publish job's note-and-checksum
-  shell step was executed against fake artifacts named as the real ones are
-  (`Markdown Editor_1.1.4_x64-setup.exe`, `…_x64_en-US.msi`,
-  `mdeditor_1.1.4_amd64.deb`, `mdeditor-1.1.4-1.x86_64.rpm`) and produced
-  correct output.
+  shell step was executed against fake artifacts named as the real ones are.
+- `check:security` 13/13 against the packaged Windows build.
 
-**Not verified — no Linux machine or container was available:**
+**Run and passing, on Linux (CI run 46230139542, `ubuntu:22.04` container):**
 
-- **No `.deb` or `.rpm` has been built.** The container job has never run. The
-  dependency lists (`libwebkit2gtk-4.1-dev`, `webkit2gtk4.1-devel`,
-  `webkit2gtk-driver`, `tauri-driver`) are written from Tauri's documented
-  prerequisites and the target distros' package names, not from a successful
-  install.
-- **The `assetOrigin()` fix has not been seen working in WebKitGTK.** The unit
-  test proves the origin string matches what `convertFileSrc` returns, and
-  Tauri's Rust source proves which form that is per platform; it does not prove
-  WebKitGTK serves and renders the image. `npm run check:linux` is written to
-  assert exactly that. It has **not** run successfully anywhere: on Windows it
-  reaches a real WebDriver session and reads the live DOM (so the client, the
-  selectors and the fixture are exercised), but the case it exists for fails
-  there for an unrelated reason — `tauri-driver` dropped the `--file` argument,
-  so the fixture document was never opened. Its failure path was also exercised
-  and gives the right message.
-- **The WebDriver hand-off is read, not observed.** The check assumes
-  `tauri-driver`'s `webkitgtk:browserOptions` reaches `WebKitWebDriver`
-  correctly; that comes from `tauri-driver`'s source, not from a run.
-- **`tauri-driver` did not forward `--file` on Windows when this was written
-  (2026-11-29).** Worth knowing before debugging the Linux check, because it is
-  the first thing that looks broken. Observed: spawning `mdeditor.exe --file
-  <doc>` directly over CDP opens the tab; the identical launch through
-  `tauri-driver` on Windows opened the app with **no** fixture tab, and with no
-  saved settings it opened **no tabs at all** — the argument was dropped inside
-  WebDriver, not by the app. The Linux path is a different code path
-  (`webkitgtk:browserOptions` versus the Windows `ms:edgeOptions`) and may well
-  forward it correctly, so this is a warning about what a failure looks like,
-  not a conclusion about Linux. If `check:linux` reports *"the launched document
-  has a tab — tabs: none"*, the argument never arrived: open the document
-  through the UI or via a second-launch event instead of concluding the asset
-  protocol is broken.
-- **The `.desktop` entry, MIME registration and file association** are emitted
-  by Tauri from `bundle.fileAssociations` but have not been inspected.
-- Nothing has been installed, launched or printed on Linux.
+- **The `.deb` builds.** `npm run tauri:build` completed and produced
+  `src-tauri/target/release/bundle/deb/*.deb`. The dependency list in
+  `.github/workflows/ci.yml` is therefore known-good for Ubuntu 22.04, not
+  copied from docs.
+- **`libwebkit2gtk-4.1-dev` and `webkit2gtk-driver` exist in jammy** (2.50.4,
+  `universe`), confirmed against the package index as well as by installing them.
+- **The `assetOrigin()` fix works in WebKitGTK.** This is the point of the whole
+  exercise, and it is now measured rather than reasoned: the packaged app served
+  a document-relative image at
+  `asset://localhost/%2Ftmp%2F…%2Fpixel.png` and WebKitGTK **decoded it**
+  (`naturalWidth` 1, not 0). Before the fix the URL asked for
+  `http://asset.localhost/…`, which Linux does not serve.
+- The fixture renders (2 paragraphs, 2 headings) and `--file` does open the
+  document on Linux.
+
+**Still not verified:**
+
+- **The `.rpm` has never been built.** The `rockylinux:9` matrix entry in the
+  release workflow has not run; only the `.deb` path has. Its dependency list
+  (`webkit2gtk4.1-devel`, `rpm-build`, via `dnf group install "c-development"`)
+  is still from documentation.
+- **No package has been installed or launched as an installed package.** The CI
+  check runs the build output from `target/release`, not an `apt`/`dnf` install,
+  so the `.desktop` entry, MIME registration, file association and dependency
+  metadata are all uninspected.
+- **The print path** (`window.print()`) has no Linux verification.
+- **Linux underneath WebKitGTK in general.** The search highlight (CSS Custom
+  Highlight with a `<mark>` fallback) and `overflow: clip` on `.workspace` are
+  both WebKit-sensitive and neither has been checked. The smoke check covers the
+  preview and the asset protocol, not those.
+- **Both packaged checks are root-cause-verified**, not incidental: the first CI
+  attempt of the check failed its tab assertion on a 2-second timing race, which
+  was then fixed. The asset assertions passed on that same run, before the fix,
+  so they were not passing by accident.
 
 ---
 

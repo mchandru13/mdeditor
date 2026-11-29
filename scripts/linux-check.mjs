@@ -288,31 +288,38 @@ try {
   if (!sessionId) throw new Error(`session creation returned no id: ${JSON.stringify(session)}`);
 
   // The app restores the previous session, so the launched document is not
-  // necessarily the active tab. Select the tab whose title names the fixture
-  // rather than reading whatever happened to be in front.
+  // necessarily the active tab — and it is certainly not there immediately:
+  // `--file` is handled after the window is up, so the first probe can see no
+  // tabs at all. Poll for the tab instead of reading once.
   const wanted = doc.split(/[\\/]/).pop() ?? doc;
-  const tabInfo = asTabInfo(
-    await execute(
-      sessionId,
-      `const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
-       const wanted = arguments[0];
-       const index = tabs.findIndex((tab) => (tab.textContent || '').includes(wanted));
-       if (index >= 0) tabs[index].click();
-       return { titles: tabs.map((tab) => (tab.textContent || '').trim()), index };`,
-      [wanted],
-    ),
-  );
+  let tabInfo = asTabInfo(null);
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    tabInfo = asTabInfo(
+      await execute(
+        sessionId,
+        `const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+         const wanted = arguments[0];
+         const index = tabs.findIndex((tab) => (tab.textContent || '').includes(wanted));
+         if (index >= 0) tabs[index].click();
+         return { titles: tabs.map((tab) => (tab.textContent || '').trim()), index };`,
+        [wanted],
+      ),
+    );
+    if (tabInfo.index >= 0) break;
+    await sleep(500);
+  }
   check(
     'the launched document has a tab',
     tabInfo.index >= 0,
     `wanted ${wanted}; tabs: ${tabInfo.titles.join(' | ') || 'none'}`,
   );
 
-  // The Rust side has to read the file and the first render has to finish, so
-  // poll rather than assuming one fixed delay is enough on a slower machine.
+  // Poll until the preview is rendered *and* the fixture's image has decoded.
+  // The fixed-attempt cut-off this used to have would report a broken image on
+  // a slow machine; only the overall limit decides now, and it is generous.
   let state = EMPTY_STATE;
   let imagesLoaded = false;
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  for (let attempt = 0; attempt < 120; attempt += 1) {
     state = asPreviewState(
       await execute(
         sessionId,
@@ -329,15 +336,12 @@ try {
          };`,
       ),
     );
-    // Stop as soon as the image has decoded. Waiting for the full poll budget
+    // Stop as soon as the image has decoded. Waiting out the rest of the budget
     // after a successful load only slows the check down.
     if (state.images.length > 0 && state.images.every((image) => image.width > 0)) {
       imagesLoaded = true;
       break;
     }
-    // Give a broken image a fair chance before reporting it as broken, rather
-    // than failing on the first empty frame.
-    if (attempt > 20) break;
     await sleep(500);
   }
 
