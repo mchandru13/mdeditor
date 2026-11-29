@@ -101,16 +101,15 @@ jobs:
       # anything in this repository.
       - name: Install the tools the next steps need
         run: |
-          # See the same step in ci.yml: rewrite whichever apt source file this
-          # image uses, since the deb822 format lives in sources.list.d.
-          sources=$(grep -rlsE 'http://(archive|security)\.ubuntu\.com' \
-            /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
-          if [ -n "$sources" ]; then
-            echo "Rewriting: $sources"
-            # shellcheck disable=SC2086
-            sed -i 's|http://archive\.ubuntu\.com|https://archive.ubuntu.com|g; s|http://security\.ubuntu\.com|https://security.ubuntu.com|g' $sources
-          fi
-          apt-get update
+          # See the same step in ci.yml. Retry, because this mirror has been
+          # intermittently unreachable from the hosted runners.
+          for attempt in 1 2 3; do
+            if apt-get update; then
+              break
+            fi
+            echo "::warning::apt-get update failed (attempt $attempt of 3)"
+            sleep 15
+          done
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git ca-certificates curl
 

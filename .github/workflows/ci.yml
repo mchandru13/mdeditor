@@ -127,25 +127,22 @@ jobs:
       # single line of this repository is read.
       - name: Install the tools the next steps need
         run: |
-          # The image points apt at http://archive.ubuntu.com, which has been
-          # unreachable from these runners at times - port 80 timing out while
-          # https:// worked everywhere else (checkout, npm and docker pull all
-          # succeeded in the same job).
+          # The image is minimal: no git, no curl, no CA bundle. These have to
+          # come before any action that downloads something.
           #
-          # Rewrite whichever sources files this image actually uses. Modern
-          # Ubuntu publishes the deb822 format under /etc/apt/sources.list.d,
-          # which is *not* read from /etc/apt/sources.list - editing that file
-          # alone silently did nothing and apt kept retrying port 80.
-          sources=$(grep -rlsE 'http://(archive|security)\.ubuntu\.com' \
-            /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
-          if [ -n "$sources" ]; then
-            echo "Rewriting: $sources"
-            # shellcheck disable=SC2086
-            sed -i 's|http://archive\.ubuntu\.com|https://archive.ubuntu.com|g; s|http://security\.ubuntu\.com|https://security.ubuntu.com|g' $sources
-          else
-            echo "::warning::no http:// mirrors found to rewrite"
-          fi
-          apt-get update
+          # This step has intermittently failed reaching archive.ubuntu.com
+          # (port 80 timing out, and "No system certificates available" over
+          # https because the bundle itself is what apt would install) on the
+          # hosted runners, while the same job succeeded minutes earlier and the
+          # unmodified release workflow failed identically. Retry the update a
+          # few times rather than treating one slow mirror as a code failure.
+          for attempt in 1 2 3; do
+            if apt-get update; then
+              break
+            fi
+            echo "::warning::apt-get update failed (attempt $attempt of 3)"
+            sleep 15
+          done
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git ca-certificates curl
 
