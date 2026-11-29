@@ -140,9 +140,12 @@ jobs:
         if: matrix.format == 'rpm'
         run: |
           dnf install -y epel-release
-          dnf group install -y "c-development"
+          # "Development Tools" is the EL9 group name. Tauri's documentation says
+          # `dnf group install "c-development"`, which is the Fedora name and
+          # fails here with "Module or Group 'c-development' is not available".
+          dnf group install -y "Development Tools"
           # No `curl`: EL9's curl-minimal provides it and the full package
-          # conflicts with it. `wget` covers the same ground if it is ever needed.
+          # conflicts with it ("problem with installed package curl-minimal").
           dnf install -y \
             pkgconf-pkg-config wget file rpm-build openssl-devel \
             webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel \
