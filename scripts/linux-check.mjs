@@ -20,9 +20,11 @@
  */
 
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+
+import { createSettingsIsolation } from './settings-isolation.mjs';
 
 const EXE = resolve(process.env.MDEDITOR_EXE ?? 'src-tauri/target/release/mdeditor');
 const DRIVER_PORT = Number(process.env.TAURI_DRIVER_PORT ?? 4444);
@@ -228,58 +230,25 @@ function settingsPath() {
   return join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'), identifier, 'settings.json');
 }
 
-let settingsBackup = null;
 /**
- * True only when the move *succeeded*. It must not be set before the rename: if
- * the rename fails and this stays true, `restoreSettings` concludes the file did
- * not exist and deletes the real one. That is how a Windows `EPERM` from a locked
- * file — or any other rename failure — would destroy a user's saved session.
+ * Hides the saved session so the fixture is the only document restored, and puts
+ * it back afterwards. The logic lives in `settings-isolation.mjs` so it can be
+ * tested; see the comment there for the failure it guards against.
+ *
+ * @type {ReturnType<typeof createSettingsIsolation> | null}
  */
-let settingsMoved = false;
-/** Whether a settings file existed when the run started. */
-let settingsExistedBefore = false;
+let settingsIsolation = null;
 
-/** Hides the saved session so the fixture is the only document restored. */
+/** Hides the saved session for the run. */
 function hideSettings() {
-  const path = settingsPath();
-  const backup = `${path}.linux-check-backup`;
-  try {
-    readFileSync(path);
-    settingsExistedBefore = true;
-  } catch {
-    // No settings file, which is the clean case.
-    settingsExistedBefore = false;
-    settingsMoved = false;
-    settingsBackup = null;
-    return;
-  }
-
-  try {
-    renameSync(path, backup);
-    settingsMoved = true;
-    settingsBackup = backup;
-  } catch {
-    // Could not move it. Leave the file alone and restore nothing, rather than
-    // reporting it as absent and then deleting it.
-    settingsMoved = false;
-    settingsBackup = null;
-  }
+  settingsIsolation = createSettingsIsolation(settingsPath());
+  settingsIsolation.hide();
 }
 
 /** Puts the saved session back exactly as it was, including its absence. */
 function restoreSettings() {
-  const path = settingsPath();
-  try {
-    if (settingsMoved && settingsBackup) {
-      renameSync(settingsBackup, path);
-    } else if (!settingsExistedBefore) {
-      // There was no file to begin with, so remove whatever this run created.
-      // When a file did exist but could not be moved, nothing is deleted.
-      rmSync(path, { force: true });
-    }
-  } catch {
-    // Nothing to restore, or the file was already gone.
-  }
+  settingsIsolation?.restore();
+  settingsIsolation = null;
 }
 
 let driver = null;
