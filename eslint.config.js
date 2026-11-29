@@ -12,6 +12,11 @@ export default tseslint.config(
       parserOptions: {
         projectService: {
           allowDefaultProject: ['scripts/*.mjs'],
+          // Node scripts parse untyped JSON (WebDriver and IPC responses), so a
+          // few `any`-shaped values are expected. This is a file cap, not a
+          // type-safety one: raise it as scripts are added rather than leaving
+          // ESLint unable to parse the folder at all.
+          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 20,
         },
         tsconfigRootDir: import.meta.dirname,
       },

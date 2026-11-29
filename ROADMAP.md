@@ -325,10 +325,17 @@ Checked by reading the tree, not assumed:
    racing. The host is pinned to `ubuntu-22.04` rather than `-latest` so the
    runner image cannot silently raise the glibc floor. `check:ui` still runs on
    Windows in CI and still needs Edge there; a Linux runner would need Chromium.
-5. **Manual checks that only exist for Windows.** *Not done, and next.*
+5. **Manual checks that only exist for Windows.** *Partly done.*
    `check:app`, `check:e2e` and `check:security` drive `mdeditor.exe` over CDP
-   and have no Linux equivalent; `scripts/menu-check.ps1` is PowerShell. The
-   print path (`window.print()`) has no Linux verification at all.
+   and have no Linux equivalent, and cannot: CDP is Chromium-only and Linux runs
+   WebKitGTK. `npm run check:linux` is the Linux answer, driving the packaged
+   binary through `tauri-driver` and `WebKitWebDriver` instead. It is
+   deliberately a smoke check — the preview renders, and a relative image is
+   actually served through the asset protocol — because that last assertion is
+   the one thing the `assetOrigin()` fix changed and no unit test can prove.
+   The deep behavioural coverage stays on Windows.
+   `scripts/menu-check.ps1` is still PowerShell-only, and the print path
+   (`window.print()`) still has no Linux verification.
 
 ### 4a.3 Support matrix (decided)
 
@@ -363,6 +370,14 @@ Verified from package archives and the Tauri source, not assumed:
   bundles *some* libraries but not glibc or WebKitGTK, so on an old host it fails
   confusingly instead of working. `.deb` and `.rpm` are the supported paths;
   Flatpak is the escape hatch; **AppImage is deliberately not offered.**
+- **Flatpak is a separate, later piece of work — decided 2026-11-29.** It is not
+  started. Three reasons, in order of weight: it is the escape hatch rather than
+  a supported path, so nothing is blocked on it; §4a.6 lists three unknowns about
+  the sandbox (portal access versus `allow_asset_dir`, and the per-document
+  *Load images* path) that need a real run, so it would add a third artifact
+  nobody could verify yet; and building one working `.deb` and running
+  `npm run check:linux` against it would teach us more than another manifest we
+  cannot test. Do it after a Linux package has been installed and exercised.
 
 ### 4a.5 What is excluded, and why
 
@@ -415,14 +430,36 @@ tests that were run, and the packaging is not.
 **Not verified — no Linux machine or container was available:**
 
 - **No `.deb` or `.rpm` has been built.** The container job has never run. The
-  dependency lists (`libwebkit2gtk-4.1-dev`, `webkit2gtk4.1-devel`, `rpm-build`)
-  are written from Tauri's documented prerequisites and the target distros'
-  package names, not from a successful install.
+  dependency lists (`libwebkit2gtk-4.1-dev`, `webkit2gtk4.1-devel`,
+  `webkit2gtk-driver`, `tauri-driver`) are written from Tauri's documented
+  prerequisites and the target distros' package names, not from a successful
+  install.
 - **The `assetOrigin()` fix has not been seen working in WebKitGTK.** The unit
   test proves the origin string matches what `convertFileSrc` returns, and
   Tauri's Rust source proves which form that is per platform; it does not prove
-  WebKitGTK serves and renders the image. Confirm with a real package and a
-  document containing a relative image.
+  WebKitGTK serves and renders the image. `npm run check:linux` is written to
+  assert exactly that. It has **not** run successfully anywhere: on Windows it
+  reaches a real WebDriver session and reads the live DOM (so the client, the
+  selectors and the fixture are exercised), but the case it exists for fails
+  there for an unrelated reason — `tauri-driver` dropped the `--file` argument,
+  so the fixture document was never opened. Its failure path was also exercised
+  and gives the right message.
+- **The WebDriver hand-off is read, not observed.** The check assumes
+  `tauri-driver`'s `webkitgtk:browserOptions` reaches `WebKitWebDriver`
+  correctly; that comes from `tauri-driver`'s source, not from a run.
+- **`tauri-driver` did not forward `--file` on Windows when this was written
+  (2026-11-29).** Worth knowing before debugging the Linux check, because it is
+  the first thing that looks broken. Observed: spawning `mdeditor.exe --file
+  <doc>` directly over CDP opens the tab; the identical launch through
+  `tauri-driver` on Windows opened the app with **no** fixture tab, and with no
+  saved settings it opened **no tabs at all** — the argument was dropped inside
+  WebDriver, not by the app. The Linux path is a different code path
+  (`webkitgtk:browserOptions` versus the Windows `ms:edgeOptions`) and may well
+  forward it correctly, so this is a warning about what a failure looks like,
+  not a conclusion about Linux. If `check:linux` reports *"the launched document
+  has a tab — tabs: none"*, the argument never arrived: open the document
+  through the UI or via a second-launch event instead of concluding the asset
+  protocol is broken.
 - **The `.desktop` entry, MIME registration and file association** are emitted
   by Tauri from `bundle.fileAssociations` but have not been inspected.
 - Nothing has been installed, launched or printed on Linux.

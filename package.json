@@ -23,6 +23,7 @@
     "check:menu": "powershell -ExecutionPolicy Bypass -File scripts/menu-check.ps1",
     "check:e2e": "node scripts/e2e.mjs",
     "check:security": "node scripts/security-check.mjs",
+    "check:linux": "node scripts/linux-check.mjs",
     "icon": "node scripts/render-icon.mjs && tauri icon app-icon.png"
   },
   "dependencies": {

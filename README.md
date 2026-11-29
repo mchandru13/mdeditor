@@ -103,10 +103,12 @@ Two GitHub Actions workflows live in `.github/workflows/`:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 441 tests, production build, and `check:ui` in Edge — plus `cargo test` in a second job |
+| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 441 tests, production build, and `check:ui` in Edge — plus `cargo test` and a Linux job that builds the `.deb` and runs `check:linux` |
 | `Release` | a `v*` tag, or manual dispatch | builds the NSIS/MSI installers on Windows and the `.deb`/`.rpm` packages in Linux containers, then a single job publishes all four with checksums |
 
 The Linux builds run as a two-entry matrix, `.deb` on `ubuntu:22.04` and `.rpm` on `rockylinux:9`, because the glibc floor is set by the build machine. Both are pinned containers rather than `ubuntu-latest`: a newer runner image would silently raise the minimum supported distribution. `src-tauri/tauri.linux.conf.json` supplies the Linux targets, so the shared config still builds NSIS and MSI unchanged.
+
+`check:linux` runs in CI, not in the release workflow. It has no track record yet, and a check that has never passed should be able to block a pull request rather than a release.
 
 A manual `Release` run builds all the installers and keeps them as workflow artifacts without publishing, which is the way to test packaging changes.
 
@@ -143,6 +145,7 @@ The workflow refuses to publish when the tag and the three version fields disagr
 | `npm run check:menu` | Windows UI Automation check of the native menu bar, the File and Edit submenus, and the Add Comment accelerator |
 | `npm run check:e2e` | End-to-end run of the packaged app: open, edit, replace, save, external change, comment, undo, modes |
 | `npm run check:security` | Attacks the packaged app: navigation escape, remote-image beaconing, hostile Markdown, comment spoofing |
+| `npm run check:linux` | Linux packaged smoke check over WebDriver: the preview renders and a relative image is served by the asset protocol (needs `tauri-driver`, `WebKitWebDriver`, and a display) |
 
 ## Using the application
 

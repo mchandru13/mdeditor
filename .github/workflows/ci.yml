@@ -108,3 +108,60 @@ jobs:
 
       - name: Rust tests
         run: npm run test:rust
+
+  # Kept out of the release workflow on purpose: until this has a track record,
+  # a failure in it should block a pull request, not a release. WebKitGTK has no
+  # CDP, so this is the only automated behavioural check Linux can have — it
+  # drives the packaged binary through tauri-driver and WebKitWebDriver and
+  # asserts a relative image is actually served through the asset protocol, which
+  # is what the Linux `assetOrigin()` fix changed.
+  linux-package:
+    name: Linux package and packaged check
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    container: ubuntu:22.04
+    steps:
+      - name: Install git for checkout
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: linux-ci
+
+      # Tauri's documented Linux prerequisites, plus the WebDriver pair and a
+      # virtual display for the packaged check.
+      - name: Install build and test dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential pkg-config curl wget file libssl-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev \
+            webkit2gtk-driver xvfb
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install tauri-driver
+        run: cargo install tauri-driver --locked
+
+      - name: Build the .deb
+        run: npm run tauri:build
+
+      - name: Packaged check
+        run: xvfb-run -a node scripts/linux-check.mjs
+
+      - name: Show the package that was built
+        run: |
+          ls -l src-tauri/target/release/bundle/deb/*.deb
+          dpkg-deb -I src-tauri/target/release/bundle/deb/*.deb | head -20
