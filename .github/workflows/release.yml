@@ -97,6 +97,11 @@ jobs:
       # which is what `dtolnay/rust-toolchain` bootstraps rustup with. Both have
       # to be installed before the actions below or they fail on the download,
       # not on anything in this repository.
+      #
+      # EL9 ships `curl-minimal`, which conflicts with the `curl` package
+      # ("problem with installed package curl-minimal"): asking for `curl` there
+      # fails the whole step. curl-minimal already provides /usr/bin/curl, so
+      # only the Debian image needs it by name.
       - name: Install the tools the next steps need
         run: |
           if command -v apt-get >/dev/null 2>&1; then
@@ -104,7 +109,7 @@ jobs:
             DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
               git ca-certificates curl
           else
-            dnf install -y git ca-certificates curl
+            dnf install -y git ca-certificates
           fi
 
       - uses: actions/checkout@v7
@@ -136,8 +141,10 @@ jobs:
         run: |
           dnf install -y epel-release
           dnf group install -y "c-development"
+          # No `curl`: EL9's curl-minimal provides it and the full package
+          # conflicts with it. `wget` covers the same ground if it is ever needed.
           dnf install -y \
-            pkgconf-pkg-config curl wget file rpm-build openssl-devel \
+            pkgconf-pkg-config wget file rpm-build openssl-devel \
             webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel \
             librsvg2-devel libxdo-devel
 

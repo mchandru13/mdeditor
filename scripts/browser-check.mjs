@@ -162,8 +162,39 @@ check('content survived every transition', bodyText.includes('Rendering check') 
 // Ctrl+= and Ctrl+- scale the rendered article, not the application: `zoom`
 // multiplies layout, so the computed font-size stays 15px. Measure heights, and
 // leave the editor in the comparison as the control.
-const measureArticle = () =>
-  page.evaluate(() => {
+//
+// The sheet animates its width and padding (`transition: width 120ms, padding
+// 120ms` in viewer.css), and a width change re-wraps the text, so the height is
+// still moving for ~80ms after a keypress. Measuring straight away read a
+// mid-transition value: Ctrl+0 reported 961px against a 912px baseline when the
+// settled value was exactly 912px. Measured independently: with transitions
+// disabled the height is stable from the first sample.
+//
+// Waiting for the height to stop changing beats waiting a fixed 120ms — it costs
+// nothing when the sheet is already settled (reduced motion, for instance) and
+// still holds if the transition is ever retimed. It requires several consecutive
+// identical frames rather than one: mid-animation the height can plateau for a
+// frame or two, and a single match returned 936px against a 912px baseline.
+const settleArticle = () =>
+  page.evaluate(async () => {
+    const article = document.querySelector('.markdown-body');
+    if (!article) return;
+    const height = () => Math.round(article.getBoundingClientRect().height);
+    const STABLE_FRAMES = 5;
+    let previous = height();
+    let stable = 0;
+    for (let frame = 0; frame < 90; frame += 1) {
+      await new Promise((done) => requestAnimationFrame(done));
+      const current = height();
+      stable = current === previous ? stable + 1 : 0;
+      previous = current;
+      if (stable >= STABLE_FRAMES) return;
+    }
+  });
+
+const measureArticle = async () => {
+  await settleArticle();
+  return page.evaluate(() => {
     const article = document.querySelector('.markdown-body');
     // Rects, not computed font sizes: a computed font-size is unchanged by CSS
     // zoom, transform: scale and whole-webview zoom alike, so it cannot tell the
@@ -182,6 +213,7 @@ const measureArticle = () =>
       label: document.querySelector('.zoom-value')?.textContent ?? 'absent',
     };
   });
+};
 
 const zoomBase = await measureArticle();
 check(
