@@ -423,7 +423,7 @@ Coverage:
 - **Integration:** mode switching and layout, unsaved edits surviving every transition, tab independence, save and failed save, Save As granting the asset scope, export using the current source, search navigation and replace in Edit and Split, one action per native menu click, remote URL validation and fetch errors, keyboard shortcuts, ARIA roles and tab focus movement.
 - **Export artifact:** `tests/unit/export-fixture.test.ts` runs the real `manual-check/native-dialogs.md` through the export path and asserts it is self-contained (`default-src 'none'`), embeds its sibling image, renders math and the valid diagram, keeps the invalid one as visible source, and retains every page marker.
 
-**Still manual:** the native picker's file-type filter and its Open/Cancel behaviour, whether a PDF actually lands on disk, whether the export dialog writes where asked, dragging files in from Explorer, and visual/design judgement. Everything else listed above is automated, including rendering inside the packaged application and the exported artifact itself. The four remaining items are enumerated with expectations in [`manual-check/README.md`](manual-check/README.md).
+**Verified by hand on 2026-11-29** (installed 1.1.5): the native picker's Cancel branch, that a PDF saved from Print contains all three fixture page markers, and that Export HTML writes where asked. **Still manual:** dragging files in from Explorer, and visual/design judgement. Everything else listed above is automated, including rendering inside the packaged application and the exported artifact itself. [`manual-check/README.md`](manual-check/README.md) records how each of those was established.
 
 ### Browser and packaged-app smoke tests
 

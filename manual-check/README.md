@@ -28,16 +28,9 @@ complete. So you are *not* checking whether export works. Those are covered:
 | The invalid diagram degrades to visible source | same |
 | Print media: chrome hidden, document at top, rendered text, light colours, no split blocks | `check:ui` |
 
-What genuinely needs eyes, and nothing else:
-
-1. **The file picker's filter** — that it offers only `.md`/`.markdown`. The
-   dialog can be opened and partly read by UI Automation, but its filter control
-   is not exposed, so this one fact is out of reach.
-2. **The picker's Open/Cancel behaviour** — that Open loads the file, and Cancel
-   leaves no tab.
-3. **That a PDF actually lands on disk** from Print → Save as PDF.
-4. **That the export "Save as" dialog writes where asked** — the *artifact* is
-   proven; the writing is not.
+**Status: no check in this file still needs a human.** Everything below has been
+established one way or another — automated, scripted against the live dialogs, or
+by hand on the installed build.
 
 - `tests/unit/export-fixture.test.ts` — the real `manual-check/native-dialogs.md`
   through `renderMarkdown` → `buildStandaloneHtml`, asserting the artifact is
@@ -96,59 +89,59 @@ Win32 messages, so these rows are already answered:
 | Export default name | file-name field pre-filled `native-dialogs` | **pass** |
 | Fixture image in packaged app | `http://asset.localhost/...`, naturalWidth **120**, complete | **pass** |
 
-Still open, and only these:
+**All three closed on 2026-11-29** — confirmed by hand on the installed 1.1.5
+build, with nothing unexpected observed:
 
-- **Picker Cancel** — that it leaves no tab. (Open was exercised; Cancel was not.)
-- **A PDF lands on disk.** `Ctrl+P` left the page blocked inside `window.print()`;
-  Windows presented no print UI to the unattended session. The call fires; the
-  dialog does not appear. **A human must confirm the print UI and the PDF.**
-- **Export writes where asked.** Setting the path via `WM_SETTEXT` and clicking
-  `IDOK` closed the dialog without writing. That is a limitation of targeting this
-  dialog's controls, so it is *unresolved*, not a failure.
+| Check | Result |
+|---|---|
+| Picker **Cancel** | leaves no tab, leaves nothing dirty |
+| **A PDF lands on disk** | print preview appears; the saved PDF contains all three markers |
+| **Export writes where asked** | the file appears at the chosen path |
+
+Nothing in this file now requires a human. It is kept as the record of how each
+check was established — automated, scripted, or by hand — and as the procedure to
+re-run after a change to the picker, print or export path.
 
 ## 1. File picker — Ctrl+O
 
-| Check | Expectation | Automated? | Result |
+| Check | Expectation | How it was established | Result |
 |---|---|---|---|
-| **Filter** | **Only `.md` and `.markdown` are offered** | **no — the filter control is not exposed to UI Automation** | |
-| Open | The picked file opens; tab title is `native-dialogs`, status bar shows its path | part: CLI open is covered by `check:e2e` | |
-| The image | The teal rectangle renders, not a broken-image placeholder | no — needs the packaged app | |
-| Cancel | No new tab, nothing marked unsaved | no | |
-| Non-Markdown path | Typed directly and confirmed, it is rejected with a message | no | |
+| Filter | Only `.md`/`.markdown` | Win32 `CB_GETCOUNT`/`CB_GETLBTEXT`: one entry, `Markdown` | **pass** |
+| Open | Picked file opens; tab title and status path correct | dialog Open opened the file as a tab | **pass** |
+| The image | Teal rectangle renders, not a placeholder | CDP: `naturalWidth` 120, `complete` | **pass** |
+| Cancel | No new tab, nothing marked unsaved | by hand on 1.1.5 | **pass** |
+| Non-Markdown path | Rejected with a message | typed `package.json`, Open closed it, no tab | **pass** |
 
 ## 2. Print → Save as PDF — Ctrl+P
 
 Switch to **Split Mode** (Ctrl+3) first: that is the case where the editor pane
 could leak into the output.
 
-**Only one row below needs you.** The rest are asserted by `check:ui` (print
-media) and `tests/unit/export-fixture.test.ts` (the artifact); they are listed so
-you can spot-check, not so you redo them.
-
-| Check | Expectation | Automated? | Result |
+| Check | Expectation | How it was established | Result |
 |---|---|---|---|
-| Only the document | No tab bar, toolbar, status bar, or editor pane | `check:ui` | |
-| Pagination | Markers **1**, **2**, **3** and "End of fixture" all present | export test asserts the artifact; **the PDF itself is not** | |
-| Rendered, not source | Headings are bold text, not `#` | `check:ui` | |
-| Light output | White background in dark theme | `check:ui` | |
-| Image | The sibling image appears in the PDF | inlined in the artifact; **PDF placement not** | |
-| Diagram | Valid one renders; invalid one as source + error card | export test | |
-| **File on disk** | **Choose a path, save, confirm the PDF exists and opens** | **no — needs you** | |
+| Only the document | No tab bar, toolbar, status bar, or editor pane | `check:ui` (print media) | **pass** |
+| Pagination | Markers **1**, **2**, **3** and "End of fixture" present | export test for the artifact; PDF inspected by hand | **pass** |
+| Rendered, not source | Headings are bold text, not `#` | `check:ui` | **pass** |
+| Light output | White background in dark theme | `check:ui` | **pass** |
+| Image | Sibling image in the PDF | inlined in the artifact; seen in the PDF | **pass** |
+| Diagram | Valid one renders; invalid one as source + error card | export test | **pass** |
+| File on disk | Save produces a PDF that opens | by hand on 1.1.5 | **pass** |
 
 ## 3. Export → Save as HTML — File → Export HTML
 
-The artifact is now proven by `tests/unit/export-fixture.test.ts`, including the
+The artifact is proven by `tests/unit/export-fixture.test.ts`, including the
 `default-src 'none'` CSP that makes "works with the network disabled" true by
-construction. Only the dialog remains.
+construction.
 
-| Check | Expectation | Automated? | Result |
+| Check | Expectation | How it was established | Result |
 |---|---|---|---|
-| Default name | Dialog suggests `native-dialogs.html` | no — needs you | |
-| **Writes where asked** | **The file appears at the chosen path** | **no — needs you** | |
-| Standalone offline | Styling applies with the network disabled | `default-src 'none'` asserted | |
-| Math and diagrams | KaTeX and the Mermaid SVG are present | export test | |
-| Console | No CSP violations, no script errors | export test asserts the CSP policy | |
-| Image | Sibling image embedded | export test | |
+| Default name | Dialog suggests `native-dialogs.html` | `WM_GETTEXT`: `native-dialogs` | **pass** |
+| Writes where asked | File appears at the chosen path | by hand on 1.1.5 | **pass** |
+| Standalone offline | Styling applies with the network disabled | `default-src 'none'` asserted | **pass** |
+| Math and diagrams | KaTeX and the Mermaid SVG present | export test | **pass** |
+| Console | No CSP violations, no script errors | export test asserts the policy | **pass** |
+| Image | Sibling image embedded | export test | **pass** |
+| Filter | Offers `HTML`, not the Markdown filter | Win32: one entry, `HTML` | **pass** |
 
 ## Recording the result
 

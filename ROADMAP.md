@@ -223,9 +223,9 @@ checks for full coverage.
 
 | Gap | Status |
 |---|---|
-| Native file picker | **Mostly automated 2026-11-29, by driving the real dialog.** Verified against the installed 1.1.5 build with UI Automation plus Win32 messages: invoking the toolbar's `Open` produces a real `#32770` dialog; its file-type combo reports `CB_GETCOUNT=1` with entry `Markdown` via `CB_GETLBTEXT`, so **exactly one filter exists and it is the right one**; typing a non-Markdown path (`package.json`) and pressing the dialog's Open closes it **without opening a tab**; and pressing Open with a file selected **did** open that file as a new tab, so the path works end to end. Cancel is the only untested branch. |
-| Print dialog output | **Invoked correctly; the dialog was not presented.** The output surface and the artifact are automated (`check:ui` for print media; `tests/unit/export-fixture.test.ts` for the exported file). Driving the app in an unattended session, `Ctrl+P` **left the page blocked inside `window.print()`** — a later `page.evaluate` timed out with "page busy in print()" and the CDP target eventually closed. So the app's print path fires, and Windows presents nothing to a session with no interactive user. **Still needs a person**: that the native print UI appears and a PDF lands on disk. Do not conclude "printing is broken" from this — it is a property of the automation session. |
-| Export "Save as" dialog | **Mostly automated 2026-11-29.** The artifact is covered by `tests/unit/export-fixture.test.ts` (self-contained `default-src 'none'`, embedded image, math, diagrams, every page marker). Driving the real dialog confirmed: clicking **Export HTML** opens a `#32770` dialog titled **Save As**, its combo reports **exactly one filter, `HTML`** (so the export path correctly offers HTML rather than the Markdown filter), and the file-name field is **pre-filled `native-dialogs`** from the document title. **Not verified**: that pressing Save writes the file. An attempt to set the path with `WM_SETTEXT` and click `IDOK` closed the dialog without writing anything — that is a limitation of targeting the modern dialog's controls, not evidence of a bug, so it is unresolved rather than failed. |
+| Native file picker | **Verified 2026-11-29** against the installed 1.1.5 build. Scripted: the toolbar's `Open` produces a real `#32770` dialog; its file-type combo reports `CB_GETCOUNT=1` with entry `Markdown` via `CB_GETLBTEXT`, so exactly one filter exists and it is correct; typing a non-Markdown path (`package.json`) and confirming closes the dialog **without opening a tab**; and confirming with a file selected opens it as a tab. By hand: **Cancel** leaves no tab and nothing dirty. |
+| Print dialog output | **Verified 2026-11-29.** The artifact and the output media are automated (`check:ui` for print media; `tests/unit/export-fixture.test.ts` for the exported file); the native dialog was then confirmed by hand on the installed 1.1.5 build — the preview appears and the saved PDF contains all three page markers. Separately measured: in an unattended session `Ctrl+P` leaves the page blocked inside `window.print()` and Windows presents no print UI, which is a property of the automation session and **not** a printing bug. |
+| Export "Save as" dialog | **Verified 2026-11-29.** The artifact is covered by `tests/unit/export-fixture.test.ts` (self-contained `default-src 'none'`, embedded image, math, diagrams, every page marker). Scripted against the real dialog: clicking **Export HTML** opens a `#32770` titled **Save As**, its combo reports **one filter, `HTML`** (so the export path offers HTML rather than the Markdown filter), and the file-name field is pre-filled **`native-dialogs`** from the document title. By hand: saving writes the file at the chosen path. |
 | Drag-and-drop from Explorer | Covered at the platform-interface level (fake platform) but not from a real Explorer drag. |
 | Signed installer | Not done: requires a code-signing certificate and `bundle.windows.signCommand`. Until then Windows shows an unknown-publisher warning. |
 | Native menu item invocation | `check:menu` reads the menu bar, the File submenu (labels), the Edit submenu (`Add Comment…` accelerator), but this session cannot deliver input to the window, so item *behaviour* is covered by `tests/integration/app.test.tsx` rather than end to end. |
@@ -548,8 +548,14 @@ through `PATH`; and `xdg-mime query filetype` as a MIME oracle when it degrades 
 
 ## 5. If work resumes, do it in this order
 
-1. Verify the three native dialogs by hand and record the result (§3).
-2. Tab reordering via keyboard (§1.3).
+1. ~~Verify the three native dialogs by hand and record the result (§3).~~
+   **Done 2026-11-29** — all three, on the installed 1.1.5 build, with nothing
+   unexpected. The picker's filter, Open, Cancel and non-Markdown rejection, the
+   export dialog's appearance, filter, default name and write, and a PDF holding
+   every page marker. Where possible it was scripted rather than clicked; see
+   `manual-check/README.md` for how each was established.
+2. **Tab reordering via keyboard (§1.3)** — the next real task, ~1 hour: a `move`
+   action in the reducer plus tests.
 3. Thin the menu/toolbar duplication (§1.5) if it bothers you in daily use.
 4. ~~Linux packaging for Ubuntu 22.04/24.04 and EL9.~~ **Done 2026-11-29**, for
    Ubuntu only: the `assetOrigin()` fix, the `.deb`, the release job and

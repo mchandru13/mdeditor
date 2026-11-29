@@ -121,29 +121,31 @@ had listed as uncheckable: the CSS Custom Highlight API is present **and used**
 `overflow: clip` — `scrollTop = 500` leaves it at 0, so the 1.1.4 scroll bug does
 not recur on Linux.
 
-**Next, in order:** 1.1.5 is **shipped** (2026-11-29). Most of the native-dialog
-work is now done, by driving the real dialogs — the picker's filter, its Open path
-and the rejection of a non-Markdown path, and the export dialog's appearance,
-filter and default name were all verified against the installed build. Three
-things remain, listed in `manual-check/README.md`: the picker's **Cancel** branch,
-that a **PDF lands on disk**, and that the export dialog **writes where asked**.
+**Next, in order:** 1.1.5 is **shipped** and the native-dialog gap is **closed**
+(2026-11-29). The picker's filter, Open, Cancel and non-Markdown rejection, the
+export dialog's appearance, filter, default name and write, and a PDF containing
+every page marker were all verified — scripted where possible, by hand for the
+three that needed an interactive session. Nothing in `manual-check/README.md`
+still requires a human.
+
+The next real task is **keyboard tab reordering** (`ROADMAP.md` §1.3, ~1 hour: a
+`move` action in the reducer plus tests).
 
 **UI Automation findings (2026-11-29), so nobody re-derives them.** The dialogs are
-more reachable than the repo previously claimed, but not fully:
+more reachable than this repo previously claimed, but not fully:
 
 - The toolbar's `Open` button can be invoked, and the resulting `#32770` dialog's
-  `File name:` field is settable via `ValuePattern`; clicking the dialog's Open
-  with a file selected really opens it.
+  `File name:` field is settable via `ValuePattern`; confirming with a file
+  selected really opens it.
 - **The file-type filter is not exposed through UI Automation** — the combo has no
   patterns and no children. Read it with Win32 instead: `CB_GETCOUNT` (0x0146) and
   `CB_GETLBTEXT` (0x0148) on the `ComboBox` child window, found by walking
-  `EnumChildWindows`. That is how "exactly one filter: Markdown" was established.
+  `EnumChildWindows`. That is how "exactly one filter: Markdown" was established,
+  and the same call shows the export dialog offers exactly one: `HTML`.
 - **`window.print()` blocks the page** in an unattended session: a later
   `page.evaluate` times out and the CDP target eventually closes. Expect that, and
-  do not read it as a printing bug.
-- Setting the export dialog's path with `WM_SETTEXT` + `BM_CLICK` on `IDOK` closed
-  it without writing a file. Unresolved; the modern shell dialog's controls did
-  not accept the message.
+  do not read it as a printing bug — printing works, it just needs an interactive
+  session to present its UI.
 
 ## Hard-won context worth not rediscovering
 
