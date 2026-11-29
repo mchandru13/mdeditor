@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
-    "bench": "tsx scripts/bench.ts",
+    "bench": "tsx --expose-gc scripts/bench.ts",
     "clean": "node scripts/clean.mjs",
     "check:ui": "node scripts/browser-check.mjs",
     "check:app": "node scripts/app-check.mjs",

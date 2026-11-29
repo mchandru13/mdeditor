@@ -387,16 +387,21 @@ The adversarial corpus in `tests/unit/security.test.ts` covers script tags, even
 
 Measured on: 11th Gen Intel Core i5-11320H, 8 cores, 16 GB RAM, Windows, Node 24.13.0, three runs per fixture, median reported.
 
-| Fixture | Parse | Transform (highlight) | Sanitize | Post-process | Total |
-|---|---|---|---|---|---|
-| 200 KB (340 headings) | 315 ms | 96 ms | 10 ms | 58 ms | **491 ms** (best 481) |
-| 5 MB (8,508 headings) | 14,947 ms | 4,834 ms | 553 ms | 2,708 ms | **23.6 s** (best 22.5 s) |
+| Fixture | Parse | Transform (highlight) | Sanitize | Post-process | Total | Retained heap |
+|---|---|---|---|---|---|---|
+| 200 KB (340 headings) | 328 ms | 110 ms | 13 ms | 90 ms | **549 ms** (best 511) | 12 MB |
+| 5 MB (8,508 headings) | 15,867 ms | 5,047 ms | 508 ms | 4,370 ms | **26.0 s** (best 24.9 s) | 241 MB |
 
 These fixtures are deliberately dense: roughly 340 code fences, 340 Mermaid blocks and 680 math expressions in 200 KB.
 
+**Run-to-run variance is large** — repeated runs of the same commit have shown the 200 KB case between 527 ms and 619 ms median, and the 5 MB case between 19 s and 26 s. Treat single figures as indicative; compare medians from the same session when judging a change. The `best` column is the useful signal for whether a change helped at all.
+
+**Retained heap** is measured with forced garbage collection before both samples, so it is live data rather than garbage awaiting collection. Before that fix the 5 MB figure read 1.1 GB and looked like a leak; it was two discarded pipelines being counted.
+
 ### What the numbers mean
 
-- **The 300 ms target for 200 KB is still not met** — the pipeline takes ~491 ms, down from ~614 ms after three changes: post-processing (resource rewriting, heading ids, statistics) now runs as one traversal instead of four (−~100 ms), only 22 grammars are registered for highlighting instead of lowlight's common bundle, and the editor is lazy-loaded so initial JS dropped from 1,136 kB (376 kB gzip) to 639 kB (203 kB gzip). Parsing alone is ~315 ms, which is micromark's throughput on this machine; closing the remaining gap would need incremental parsing across edits.
+- **The 300 ms target for 200 KB is still not met** — the pipeline takes ~549 ms median (best 511 ms; repeated runs span 527–619). Three changes already landed: post-processing (resource rewriting, heading ids, statistics) runs as one traversal instead of four, only 22 grammars are registered for highlighting instead of lowlight's common bundle, and the editor is lazy-loaded so initial JS dropped from 1,136 kB (376 kB gzip) to 639 kB (203 kB gzip). **Parsing alone is ~328 ms, which is micromark's throughput on this machine** — so the target is not reachable by tuning; closing the gap needs incremental parsing across edits or a different parser.
+- **Memory is bounded, not leaking.** The 5 MB fixture retains **~240 MB** of heap for a 5 MB document — chunking keeps the peak finite (319 chunks, ~16 KB each) and the AST is released between renders. An earlier figure of ~1.1 GB was a **measurement artefact**: the benchmark sampled `heapUsed` after three full runs without collecting garbage, so it reported two discarded pipelines plus the live one. `npm run bench` now forces GC before both samples and reports what a live render actually holds. The AST itself is ~141 MB for the 5 MB fixture; the rest is the rendered output the caller keeps.
 - **Micromark is superlinear in block containers.** A 256 KB file of blockquotes takes ~8.7 s unchunked versus ~0.9 s in 32 KB chunks (0.4 s at 64 KB). The pipeline therefore parses documents above 64 KB in 16 KB chunks at blank-line boundaries. Lists and blockquotes are never split (asserted in `tests/unit/chunking.test.ts`), and reference/footnote definitions are copied into every chunk so links still resolve across boundaries. Chunking cut the 5 MB case from 229 s to 24 s.
 - **Large documents are gated, not silently slow.** Above 2 MB the preview is paused with a "Render preview" button; above 1 MB highlighting, math and diagrams are replaced by plain placeholders; above 20 MB the file is refused.
 
@@ -496,7 +501,7 @@ The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:u
 | Native menu check | `npm run check:menu` | File/Edit/View/Help present in the packaged window (UI Automation); the File submenu offers **Print / Export PDF…** and still has Export HTML; the Edit submenu contains **Add Comment…** and its native accelerator reads `Ctrl+Shift+M`. Item invocation is not automatable from this session; dispatch is covered by the menu-command tests and by driving the same IPC event over CDP, which is how the one-document-per-click fix was verified. Last passed 5/5 on 1.1.1; not re-run on this build, because UI Automation hung expanding a submenu and had to be killed. The zoom commands' presence in the View menu is covered by `cargo test menu::`. |
 | Desktop release build | `npm run tauri:build` | passed; NSIS and MSI installers produced, then installed per-user over the previous build |
 | Packaged app boot | run `src-tauri/target/release/mdeditor.exe` | process stayed alive, React mounted, and `%APPDATA%\com.rea.mdeditor\settings.json` was written through IPC with the expected defaults |
-| Benchmark | `npm run bench` | see Performance: 200 KB in ~491 ms of pipeline time, 5 MB in ~24 s |
+| Benchmark | `npm run bench` | see Performance: 200 KB in ~549 ms median, 5 MB in ~26 s, retaining ~241 MB at 5 MB |
 | Lighthouse (production bundle) | `npx lighthouse http://localhost:4173` | performance 97 on the empty shell (see the caveat in Performance) |
 
 The boot check is what confirms the CSP, the bundled scripts, the platform layer and the Rust command round-trip actually work in WebView2; the exported artifact is confirmed separately by `tests/unit/export-fixture.test.ts`. The rest of the native surface (the picker, drag-and-drop, printing) is covered by the manual checklist above.
@@ -515,7 +520,7 @@ remaining work, deliberate limitations and unverified areas.
 - Export renders Mermaid diagrams with Mermaid's own renderer; a diagram that fails to render keeps its source block and is counted in the export report.
 - Editing a remote document and saving writes a local copy through Save As; the remote URL is never written back.
 - Session restore reads file contents lazily: only the active tab is loaded at start, others load when selected. A moved or deleted file is marked missing rather than recreated.
-- The 200 KB performance target is missed (~491 ms of pipeline time, see above). The 5 MB case is not interactive by design; the preview is opt-in.
+- The 200 KB performance target is missed (~549 ms of pipeline time, see above). The 5 MB case is not interactive by design; the preview is opt-in.
 - `npm audit` is clean (0 vulnerabilities, rechecked 2026-11-22 across 681 dependencies): an `overrides` entry pins the nested `katex` that `remark-math` pulls in to the app's own patched version, which removed the duplicate advisory. Recheck after dependency updates.
 - External changes are detected when the window regains focus, not by a live filesystem watcher, so a change made while the window stays focused is noticed only after switching away and back.
 - Replace edits the Markdown source and is disabled in Read Mode; it does not rewrite rendered DOM.

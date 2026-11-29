@@ -76,19 +76,37 @@ function median(values: number[]): number {
 function measure(source: string, runs = 3): Measurement {
   const results: Measurement['runs'] = [];
 
-  if (globalThis.gc) globalThis.gc();
+  // Measure retained heap, not garbage. Without the second collection this figure
+  // was the sum of three pipelines' unreferenced output: 943 MB for the 5 MB
+  // fixture, of which only ~243 MB was actually live. It read as a memory leak and
+  // was not one.
+  const collect = () => {
+    if (!globalThis.gc) {
+      throw new Error('bench requires --expose-gc; run via `npm run bench`');
+    }
+    globalThis.gc();
+    globalThis.gc();
+  };
+
+  collect();
   const heapBefore = process.memoryUsage().heapUsed;
   let headings = 0;
   let placeholders = { math: 0, mermaid: 0 };
+  // Kept referenced so the retained figure means "what a live render holds", which
+  // is what matters at runtime.
+  let live: unknown = null;
 
   for (let index = 0; index < runs; index += 1) {
     const output = renderMarkdown(source, OPTIONS);
     results.push(output.timings);
     headings = output.headings.length;
     placeholders = output.placeholders;
+    live = output;
   }
 
+  collect();
   const heapAfter = process.memoryUsage().heapUsed;
+  void live;
 
   return {
     bytes: Buffer.byteLength(source, 'utf8'),
