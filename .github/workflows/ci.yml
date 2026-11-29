@@ -197,13 +197,27 @@ jobs:
           echo "--- $entry ---"
           cat "$entry"
 
-          exec_path=$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' "$entry")
+          # Exec is a bare command name (Exec=mdeditor), which the Desktop Entry
+          # spec allows: it is resolved through PATH, not relative to a directory.
+          # So resolve it rather than testing the string as a path.
+          exec_name=$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' "$entry")
           mime=$(sed -n 's/^MimeType=//p' "$entry")
           icon=$(sed -n 's/^Icon=//p' "$entry")
 
-          test -n "$exec_path" || { echo "desktop entry has no Exec"; exit 1; }
-          test -x "$exec_path" || { echo "Exec target is not executable: $exec_path"; exit 1; }
-          echo "Exec ok: $exec_path"
+          if [ -z "$exec_name" ]; then
+            echo "desktop entry has no Exec"
+            exit 1
+          fi
+          exec_path=$(command -v "$exec_name" || true)
+          if [ -z "$exec_path" ]; then
+            echo "Exec '$exec_name' is not on PATH"
+            exit 1
+          fi
+          if [ ! -x "$exec_path" ]; then
+            echo "Exec target is not executable: $exec_path"
+            exit 1
+          fi
+          echo "Exec ok: $exec_name -> $exec_path"
 
           # The association is declared only in the desktop entry — the package
           # ships no MIME XML — so it has to name a type the system already knows.
