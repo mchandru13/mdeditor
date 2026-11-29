@@ -1,7 +1,7 @@
 # Manual check: the three native dialogs
 
 Three dialogs cannot be automated from this repository, so they are verified by
-hand. Everything else has a command; these need a person clicking.
+hand. Everything else has a command.
 
 `native-dialogs.md` is the fixture. It is built so that each check has something
 to fail on:
@@ -12,6 +12,41 @@ to fail on:
 | Math, a valid diagram, an **invalid** diagram | Render, or degrade to source + error card |
 | Three page markers | Pagination — a dropped page is visible, not silently gone |
 | Table, tasks, quote, code | Formatting survives both output paths |
+
+## Much of this is already automated — what is left
+
+Since 2026-11-29, `tests/unit/export-fixture.test.ts` renders **this exact
+fixture** through the export path and asserts the artifact is self-contained and
+complete. So you are *not* checking whether export works. Those are covered:
+
+| Covered by a command | Where |
+|---|---|
+| Export produces a standalone file needing no network | `default-src 'none'` asserted |
+| Every page marker, and the closing line, survive export | `tests/unit/export-fixture.test.ts` |
+| The sibling image is embedded, not linked | same |
+| Math and the valid diagram are in the artifact | same |
+| The invalid diagram degrades to visible source | same |
+| Print media: chrome hidden, document at top, rendered text, light colours, no split blocks | `check:ui` |
+
+What genuinely needs eyes, and nothing else:
+
+1. **The file picker's filter** — that it offers only `.md`/`.markdown`. The
+   dialog can be opened and partly read by UI Automation, but its filter control
+   is not exposed, so this one fact is out of reach.
+2. **The picker's Open/Cancel behaviour** — that Open loads the file, and Cancel
+   leaves no tab.
+3. **That a PDF actually lands on disk** from Print → Save as PDF.
+4. **That the export "Save as" dialog writes where asked** — the *artifact* is
+   proven; the writing is not.
+
+- `tests/unit/export-fixture.test.ts` — the real `manual-check/native-dialogs.md`
+  through `renderMarkdown` → `buildStandaloneHtml`, asserting the artifact is
+  self-contained and complete: `default-src 'none'`, the sibling image embedded
+  as a data URL, all three page markers present plus the closing line, math and
+  the valid diagram rendered, and the deliberately invalid diagram degraded to
+  visible source. Verified by breaking the exporter twice (returning `null` from
+  `fetchAsDataUrl`; dropping the source text on a render failure) and confirming
+  the relevant test fails each time.
 
 ## The fixture itself was pre-checked
 
@@ -48,47 +83,47 @@ Two things that will otherwise look like bugs when you run it:
 
 ## 1. File picker — Ctrl+O
 
-| Check | Expectation | Result |
-|---|---|---|
-| Filter | Only `.md` and `.markdown` are offered | |
-| Open | The picked file opens; tab title is `native-dialogs`, status bar shows its path | |
-| The image | The teal rectangle renders, not a broken-image placeholder | |
-| Cancel | No new tab, nothing marked unsaved | |
-| Non-Markdown path | Typed directly and confirmed, it is rejected with a message | |
+| Check | Expectation | Automated? | Result |
+|---|---|---|---|
+| **Filter** | **Only `.md` and `.markdown` are offered** | **no — the filter control is not exposed to UI Automation** | |
+| Open | The picked file opens; tab title is `native-dialogs`, status bar shows its path | part: CLI open is covered by `check:e2e` | |
+| The image | The teal rectangle renders, not a broken-image placeholder | no — needs the packaged app | |
+| Cancel | No new tab, nothing marked unsaved | no | |
+| Non-Markdown path | Typed directly and confirmed, it is rejected with a message | no | |
 
 ## 2. Print → Save as PDF — Ctrl+P
 
 Switch to **Split Mode** (Ctrl+3) first: that is the case where the editor pane
 could leak into the output.
 
-| Check | Expectation | Result |
-|---|---|---|
-| Only the document | No tab bar, toolbar, status bar, or editor pane | |
-| Pagination | Markers **1**, **2** and **3** are all present, and the closing line "End of fixture" is too | |
-| Rendered, not source | Headings are bold text, not `#`; the table is a table | |
-| Light output | White background even if the app is in dark theme | |
-| Image | The sibling image appears in the PDF | |
-| Diagram | The valid diagram appears; the invalid one as source + error card | |
-| File on disk | Choose a path, save, confirm the PDF exists and opens | |
+**Only one row below needs you.** The rest are asserted by `check:ui` (print
+media) and `tests/unit/export-fixture.test.ts` (the artifact); they are listed so
+you can spot-check, not so you redo them.
 
-Automated half, already asserted by `check:ui`: chrome hidden, document at the
-top, rendered text, light colours, `break-inside: avoid`. If those pass but a
-marker is missing here, the difference is real pagination — which is exactly what
-`check:ui` cannot see.
+| Check | Expectation | Automated? | Result |
+|---|---|---|---|
+| Only the document | No tab bar, toolbar, status bar, or editor pane | `check:ui` | |
+| Pagination | Markers **1**, **2**, **3** and "End of fixture" all present | export test asserts the artifact; **the PDF itself is not** | |
+| Rendered, not source | Headings are bold text, not `#` | `check:ui` | |
+| Light output | White background in dark theme | `check:ui` | |
+| Image | The sibling image appears in the PDF | inlined in the artifact; **PDF placement not** | |
+| Diagram | Valid one renders; invalid one as source + error card | export test | |
+| **File on disk** | **Choose a path, save, confirm the PDF exists and opens** | **no — needs you** | |
 
 ## 3. Export → Save as HTML — File → Export HTML
 
-| Check | Expectation | Result |
-|---|---|---|
-| Default name | Dialog suggests `native-dialogs.html` | |
-| Writes where asked | The file appears at the chosen path | |
-| Standalone | Opened **with the network disabled**, styling still applies | |
-| Math and diagrams | KaTeX renders; the Mermaid SVG is present | |
-| Console | No CSP violations and no script errors | |
-| Image | The sibling image is inlined or otherwise resolves offline | |
+The artifact is now proven by `tests/unit/export-fixture.test.ts`, including the
+`default-src 'none'` CSP that makes "works with the network disabled" true by
+construction. Only the dialog remains.
 
-The network-disabled part is the real test: an export that reaches out for a font
-or script looks perfect online and broken on a plane.
+| Check | Expectation | Automated? | Result |
+|---|---|---|---|
+| Default name | Dialog suggests `native-dialogs.html` | no — needs you | |
+| **Writes where asked** | **The file appears at the chosen path** | **no — needs you** | |
+| Standalone offline | Styling applies with the network disabled | `default-src 'none'` asserted | |
+| Math and diagrams | KaTeX and the Mermaid SVG are present | export test | |
+| Console | No CSP violations, no script errors | export test asserts the CSP policy | |
+| Image | Sibling image embedded | export test | |
 
 ## Recording the result
 

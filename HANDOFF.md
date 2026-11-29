@@ -121,10 +121,21 @@ had listed as uncheckable: the CSS Custom Highlight API is present **and used**
 `overflow: clip` — `scrollTop = 500` leaves it at 0, so the 1.1.4 scroll bug does
 not recur on Linux.
 
-**Next, in order:** nothing in packaging — Linux is finished for Ubuntu. Ship
-1.1.5 (bump the three version files, tag, push) so the `.deb` goes out with the
-Windows installers. Then return to the Windows backlog in `ROADMAP.md` §5: the
-native dialogs by hand (§3), keyboard tab reordering (§1.3).
+**Next, in order:** 1.1.5 is **shipped** (2026-11-29). The remaining native-dialog
+work is narrower than it was: `tests/unit/export-fixture.test.ts` now runs the
+real `manual-check/native-dialogs.md` through the export path, so the exported
+artifact is verified. Four things still need a person — the picker's filter and
+its Open/Cancel, a PDF landing on disk, and the export dialog writing where asked
+— listed in `manual-check/README.md`. After that, keyboard tab reordering
+(`ROADMAP.md` §1.3).
+
+**UI Automation finding (2026-11-29).** The picker is not entirely opaque: driving
+the toolbar's `Open` button produces a real `#32770` dialog whose path bar and
+`File name:` field are readable. But its controls expose no Invoke/Value patterns
+and the file-type filter is not surfaced as a ComboBox, so `check:menu`-style
+automation cannot assert the filter — the one fact that matters most there. Do not
+re-attempt this expecting a different result without first checking whether a
+newer WebView2/dialog exposes more.
 
 ## Hard-won context worth not rediscovering
 

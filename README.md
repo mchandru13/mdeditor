@@ -421,8 +421,9 @@ Coverage:
 - **Search:** match counting, case sensitivity, per-mode matching, the `5000+` cap, skipping diagrams, scripts and comments, navigation that does not move the caret out of the find field, highlight/clear behaviour without markup injection.
 - **State:** per-tab independence, dirty derivation, close-neighbour selection, restore and persistence guards (corrupt settings, unknown versions, oversized recovery data, quota failures), the missing-file mark on a tab whose file disappears, and platform subscriptions that can be cancelled before they finish registering.
 - **Integration:** mode switching and layout, unsaved edits surviving every transition, tab independence, save and failed save, Save As granting the asset scope, export using the current source, search navigation and replace in Edit and Split, one action per native menu click, remote URL validation and fetch errors, keyboard shortcuts, ARIA roles and tab focus movement.
+- **Export artifact:** `tests/unit/export-fixture.test.ts` runs the real `manual-check/native-dialogs.md` through the export path and asserts it is self-contained (`default-src 'none'`), embeds its sibling image, renders math and the valid diagram, keeps the invalid one as visible source, and retains every page marker.
 
-**Still manual:** opening files through the native picker, dragging files in from Explorer, the print dialog output, and visual/design judgement. Everything else listed above is automated, including rendering inside the packaged application.
+**Still manual:** the native picker's file-type filter and its Open/Cancel behaviour, whether a PDF actually lands on disk, whether the export dialog writes where asked, dragging files in from Explorer, and visual/design judgement. Everything else listed above is automated, including rendering inside the packaged application and the exported artifact itself. The four remaining items are enumerated with expectations in [`manual-check/README.md`](manual-check/README.md).
 
 ### Browser and packaged-app smoke tests
 
@@ -493,7 +494,7 @@ The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:u
 | Benchmark | `npm run bench` | see Performance: 200 KB in ~491 ms of pipeline time, 5 MB in ~24 s |
 | Lighthouse (production bundle) | `npx lighthouse http://localhost:4173` | performance 97 on the empty shell (see the caveat in Performance) |
 
-The boot check is what confirms the CSP, the bundled scripts, the platform layer and the Rust command round-trip actually work in WebView2; the rest of the native surface (dialogs, drag-and-drop, printing) is covered by the manual checklist above.
+The boot check is what confirms the CSP, the bundled scripts, the platform layer and the Rust command round-trip actually work in WebView2; the exported artifact is confirmed separately by `tests/unit/export-fixture.test.ts`. The rest of the native surface (the picker, drag-and-drop, printing) is covered by the manual checklist above.
 
 The README describes the current application state; `ROADMAP.md` lists the
 remaining work, deliberate limitations and unverified areas.
