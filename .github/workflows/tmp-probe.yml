@@ -3,11 +3,11 @@ name: Probe
 on: workflow_dispatch
 
 jobs:
-  names:
+  hunt:
     runs-on: ubuntu-22.04
     container: rockylinux:9
     steps:
-      - run: dnf install -y git ca-certificates
+      - run: dnf install -y git ca-certificates ca-certificates
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -16,13 +16,13 @@ jobs:
         shell: /usr/bin/bash -e {0}
         run: echo "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" >> "$GITHUB_PATH"
 
-      - name: what webkit packages exist
+      - name: hunt for webkit 4.1
         run: |
           dnf install -y epel-release
-          echo "=== search webkit2gtk ==="
-          dnf search webkit2gtk 2>&1 | head -20
-          echo "=== what provides libwebkit2gtk-4.1.so ==="
-          dnf provides '*/libwebkit2gtk-4.1.so*' 2>&1 | head -20
-          echo "=== search xdo / appindicator / rsvg ==="
-          dnf search xdo 2>&1 | head -8
-          dnf list libappindicator-gtk3-devel librsvg2-devel 2>&1 | head -8
+          dnf --enablerepo=epel,crb,appstream,baseos,extras provides '*/libwebkit2gtk-4.1.so*' 2>&1 | tail -6
+          echo "=== all webkit2gtk* packages ==="
+          dnf list --showduplicates 'webkit2gtk*' 2>&1 | tail -12
+          echo "=== what does webkit2gtk3-devel provide ==="
+          dnf info webkit2gtk3-devel 2>&1 | grep -E "Version|Name" | head -4
+          echo "=== is there a 4.1 module? ==="
+          dnf module list 2>&1 | grep -i webkit || echo "no webkit module"
