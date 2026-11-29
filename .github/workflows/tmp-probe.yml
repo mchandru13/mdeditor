@@ -1,0 +1,38 @@
+name: Probe
+
+# Throwaway: reproduce the release job's exact prefixes to find what removes sh.
+on: workflow_dispatch
+
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    container: rockylinux:9
+    steps:
+      - name: A - bootstrap, as the release job does
+        run: |
+          dnf install -y git ca-certificates
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: B - is sh still there?
+        run: |
+          echo "PATH=$PATH"
+          ls -l /bin/sh /usr/bin/sh 2>&1 || echo "NO sh"
+          echo "exit ok"
+
+      - name: C - the rpm dependency step that failed
+        run: |
+          dnf install -y epel-release
+          dnf group install -y "Development Tools"
+          dnf install -y \
+            pkgconf-pkg-config wget file rpm-build openssl-devel \
+            webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel \
+            librsvg2-devel libxdo-devel
+
+      - name: D - survived
+        run: echo "container survived"
