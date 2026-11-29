@@ -181,22 +181,57 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "--- desktop entry ---"
-          cat /usr/share/applications/markdown-editor.desktop
-          echo "--- MIME association ---"
-          cat /usr/share/mime/packages/markdown-editor.xml 2>/dev/null || echo "NO mime xml"
-          echo "--- declared handlers ---"
-          grep -E '^(MimeType|Exec|Icon|Type)=' /usr/share/applications/markdown-editor.desktop
 
-          # The Exec target is resolved from the desktop file rather than
-          # hard-coded, so this asserts the entry actually points at something
-          # installed and executable. It is also what the packaged check is then
-          # pointed at, which is the point: the check should run the binary a
-          # user runs, not the one in target/release.
-          exec_path=$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' /usr/share/applications/markdown-editor.desktop)
+          # The desktop file is named after productName ("Markdown Editor"), so it
+          # contains a space and must not be hard-coded. Exactly one must exist.
+          mapfile -t entries < <(find /usr/share/applications -name '*.desktop' -maxdepth 1)
+          if [ "${#entries[@]}" -ne 1 ]; then
+            echo "expected one .desktop entry, found ${#entries[@]}: ${entries[*]:-none}"
+            exit 1
+          fi
+          entry="${entries[0]}"
+          echo "--- $entry ---"
+          cat "$entry"
+
+          exec_path=$(sed -n 's/^Exec=\([^ ]*\).*/\1/p' "$entry")
+          mime=$(sed -n 's/^MimeType=//p' "$entry")
+          icon=$(sed -n 's/^Icon=//p' "$entry")
+
           test -n "$exec_path" || { echo "desktop entry has no Exec"; exit 1; }
           test -x "$exec_path" || { echo "Exec target is not executable: $exec_path"; exit 1; }
           echo "Exec ok: $exec_path"
+
+          # The association is declared only in the desktop entry — the package
+          # ships no MIME XML — so it has to name a type the system already knows.
+          case "$mime" in
+            *text/markdown*) echo "MimeType ok: $mime" ;;
+            *) echo "desktop entry does not claim text/markdown: '$mime'"; exit 1 ;;
+          esac
+
+          # Behavioural, rather than grepping shared-mime-info's internal layout:
+          # does the system actually resolve a .md file to text/markdown? If not,
+          # the association in the desktop entry points at a type nobody produces.
+          probe=$(mktemp --suffix=.md)
+          echo "# probe" > "$probe"
+          resolved=$(xdg-mime query filetype "$probe")
+          rm -f "$probe"
+          echo ".md resolves to: $resolved"
+          case "$resolved" in
+            text/markdown*) echo "MIME resolution ok" ;;
+            *) echo "a .md file resolves to '$resolved', not text/markdown"; exit 1 ;;
+          esac
+
+          # An Icon= that resolves to nothing leaves a blank launcher icon.
+          icon_found=no
+          for dir in /usr/share/icons/hicolor/*/apps /usr/share/pixmaps; do
+            for candidate in "$dir/$icon".png "$dir/$icon".svg "$dir/$icon".xpm; do
+              [ -f "$candidate" ] && icon_found=$candidate
+            done
+          done
+          [ "$icon_found" != no ] || { echo "icon '$icon' not installed"; exit 1; }
+          echo "Icon ok: $icon_found"
+
+          # Point the packaged check at the installed binary, not target/release.
           echo "MDEDITOR_EXE=$exec_path" >> "$GITHUB_ENV"
 
       - name: Packaged check (installed binary)
