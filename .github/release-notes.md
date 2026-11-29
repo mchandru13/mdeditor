@@ -27,7 +27,23 @@ GitHub Actions from the `v{version}` tag.
 
 ## What changed in {version}
 
-- **A reading page.** The rendered document is now a sheet of paper on a slightly
+- **Linux support: Ubuntu.** A `.deb` is now published alongside the Windows
+  installers, for Ubuntu 22.04 and 24.04 and Debian 12. It installs to
+  `/usr/bin/mdeditor`, registers `*.md` as `text/markdown`, and adds a desktop
+  entry and icon. **RHEL, Fedora and their rebuilds are not supported** — see
+  *Requirements* below for why.
+- **Relative images now work on Linux.** The app asked for
+  `http://asset.localhost/…`, which Tauri serves only on Windows and Android;
+  everywhere else the asset protocol lives at `asset://localhost/…`. Every image
+  beside a Markdown file was blocked as a result. The origin is now taken from
+  Tauri itself rather than guessed from the user agent.
+
+Nothing in the Windows build changed in this release — if you are on Windows
+there is no reason to upgrade beyond staying current.
+
+Also in this line, from 1.1.4:
+
+- **A reading page.** The rendered document is a sheet of paper on a slightly
   darker desk, with a margin you can see. Two selectors beside the zoom stepper
   choose the paper — A5, A4, US Letter or A3 — and the margin — Narrow, Normal or
   Wide, roughly 12, 16 and 25 mm. A page wider than its pane shrinks to fit, so A3
@@ -36,11 +52,8 @@ GitHub Actions from the `v{version}` tag.
   file opens at the width you were reading.
 - **The table of contents no longer drags the layout.** Clicking a heading near
   the end of a document used to slide the whole workspace — sidebar and panes —
-  up out of the window, leaving the page apparently shrunk. This shipped in 1.1.3
-  and is fixed here; it affected search navigation and `#anchor` links as well.
-- **Read Mode, A3 and Normal are the first-run defaults.** A new install opens
-  documents for reading. A3 is wide for prose — A4 or A5 is easier to read if you
-  mostly write text.
+  up out of the window, leaving the page apparently shrunk.
+- **Read Mode, A3 and Normal are the first-run defaults.**
 
 Also in this line, from 1.1.3:
 

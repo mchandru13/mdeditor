@@ -15,6 +15,7 @@ Every published build is a GitHub Release:
 
 | Release | Installer | Notes |
 |---|---|---|
+| v1.1.5 | `Markdown Editor_1.1.5_x64-setup.exe`, `markdown-editor_1.1.5_amd64.deb` | First release with Linux support: a `.deb` for Ubuntu 22.04/24.04 and Debian 12, and the fix for relative images on Linux |
 | [v1.1.4](https://github.com/mchandru13/mdeditor/releases/tag/v1.1.4) | `Markdown Editor_1.1.4_x64-setup.exe` | A4/A3/Letter reading page with margins; the table of contents no longer drags the workspace off the top of the window |
 | [v1.1.3](https://github.com/mchandru13/mdeditor/releases/tag/v1.1.3) | `Markdown Editor_1.1.3_x64-setup.exe` | Reliability: File → New no longer duplicates documents, Replace works in Split Mode, search Enter cannot delete text, deleted files are marked missing, Export writes the current revision |
 | [v1.1.2](https://github.com/mchandru13/mdeditor/releases/tag/v1.1.2) | `Markdown Editor_1.1.2_x64-setup.exe` | Read/Split zoom (Ctrl++ / Ctrl+- / Ctrl+0), printing from Split Mode no longer includes the source editor, correct outline highlight while scrolling |
@@ -24,7 +25,7 @@ Earlier versions are on the [releases page](https://github.com/mchandru13/mdedit
 
 The `.msi` on each release is for enterprise deployment (Group Policy, Intune); use the `.exe` otherwise. Installed builds go to `%LOCALAPPDATA%\Markdown Editor` and need about 13 MB. The installer is unsigned, so SmartScreen asks for confirmation; see [Install requirements](#install-requirements) below.
 
-> A Linux `.deb` is built by the release workflow from the next release onwards. It is not attached to v1.1.4 or earlier, all of which are Windows-only.
+> From v1.1.5 onwards each release also carries a Linux `.deb`. v1.1.4 and earlier are Windows-only.
 
 ## Requirements
 
