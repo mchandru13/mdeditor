@@ -453,40 +453,69 @@ try {
   );
 
   // Drive a real search and assert a highlight actually appears, by whichever
-  // path the engine takes. `linux-check.md` contains "Linux" in its heading.
+  // path the engine takes. The search bar has to be opened first (Ctrl+F) - an
+  // earlier version of this check looked for the input without opening it, got
+  // null and reported "no matches", which said nothing about the engine.
+  //
+  // WebDriver has no keyboard-press primitive here, so dispatch the same
+  // keydown the shortcut handler listens for.
   await execute(
     sessionId,
-    `const input = document.querySelector('input[aria-label="Search text"]');
-     if (!input) return 'no search input';
-     input.focus();
-     return 'focused';`,
+    `document.dispatchEvent(new KeyboardEvent('keydown', {
+       key: 'f', code: 'KeyF', ctrlKey: true, bubbles: true, cancelable: true,
+     }));
+     return true;`,
   );
+  await sleep(400);
+  const opened = await execute(
+    sessionId,
+    `return {
+       bar: !!document.querySelector('.searchbar'),
+       input: !!document.querySelector('input[aria-label="Search text"]'),
+     };`,
+  );
+  check(
+    'Ctrl+F opens the search bar',
+    Boolean(opened && opened.input),
+    JSON.stringify(opened),
+  );
+
+  // Set the value the way React sees it: the native setter plus an input event,
+  // because assigning `.value` directly does not notify a controlled input.
   await execute(
     sessionId,
     `const input = document.querySelector('input[aria-label="Search text"]');
      if (!input) return false;
+     input.focus();
      const setter = Object.getOwnPropertyDescriptor(
        window.HTMLInputElement.prototype, 'value').set;
      setter.call(input, 'Linux');
      input.dispatchEvent(new Event('input', { bubbles: true }));
      return true;`,
   );
-  await sleep(600);
-  const highlighted = await execute(
-    sessionId,
-    `const body = document.querySelector('.markdown-body');
-     const marks = body ? body.querySelectorAll('mark.search-hit').length : 0;
-     const ranges = (typeof CSS !== 'undefined' && CSS.highlights)
-       ? ['mdeditor-search', 'mdeditor-search-active']
-           .reduce((total, name) => {
-             const hl = CSS.highlights.get(name);
-             return total + (hl ? Array.from(hl).length : 0);
-           }, 0)
-       : 0;
-     const status = document.querySelector('#search-status')?.textContent ?? '';
-     return { marks, ranges, status };`,
-  );
-  const hit = asSearchHighlight(highlighted);
+
+  // Match counting is asynchronous; poll rather than reading a transient state.
+  let hit = asSearchHighlight(null);
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    hit = asSearchHighlight(
+      await execute(
+        sessionId,
+        `const body = document.querySelector('.markdown-body');
+         const marks = body ? body.querySelectorAll('mark.search-hit').length : 0;
+         const ranges = (typeof CSS !== 'undefined' && CSS.highlights)
+           ? ['mdeditor-search', 'mdeditor-search-active']
+               .reduce((total, name) => {
+                 const hl = CSS.highlights.get(name);
+                 return total + (hl ? Array.from(hl).length : 0);
+               }, 0)
+           : 0;
+         const status = document.querySelector('#search-status')?.textContent ?? '';
+         return { marks, ranges, status };`,
+      ),
+    );
+    if (hit.marks > 0 || hit.ranges > 0) break;
+    await sleep(300);
+  }
   check(
     'searching marks at least one match',
     hit.marks > 0 || hit.ranges > 0,
