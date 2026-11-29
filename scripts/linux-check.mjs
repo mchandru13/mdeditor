@@ -120,9 +120,12 @@ async function execute(sessionId, script, args = []) {
 function asTabInfo(value) {
   if (!value || typeof value !== 'object') return { titles: [], index: -1 };
   const source = /** @type {Record<string, unknown>} */ (value);
+  // `||` here would be a bug: a tab found at index 0 is a real match, and 0 is
+  // falsy. The fixture is usually the only tab, so index 0 is the common case.
+  const index = typeof source.index === 'number' && source.index >= 0 ? source.index : -1;
   return {
     titles: Array.isArray(source.titles) ? source.titles.map((title) => String(title)) : [],
-    index: Number(source.index) || -1,
+    index,
   };
 }
 
