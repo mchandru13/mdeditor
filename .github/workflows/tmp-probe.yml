@@ -1,0 +1,28 @@
+name: Probe
+
+on: workflow_dispatch
+
+jobs:
+  names:
+    runs-on: ubuntu-22.04
+    container: rockylinux:9
+    steps:
+      - run: dnf install -y git ca-certificates
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: restore PATH
+        shell: /usr/bin/bash -e {0}
+        run: echo "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" >> "$GITHUB_PATH"
+
+      - name: what webkit packages exist
+        run: |
+          dnf install -y epel-release
+          echo "=== search webkit2gtk ==="
+          dnf search webkit2gtk 2>&1 | head -20
+          echo "=== what provides libwebkit2gtk-4.1.so ==="
+          dnf provides '*/libwebkit2gtk-4.1.so*' 2>&1 | head -20
+          echo "=== search xdo / appindicator / rsvg ==="
+          dnf search xdo 2>&1 | head -8
+          dnf list libappindicator-gtk3-devel librsvg2-devel 2>&1 | head -8
