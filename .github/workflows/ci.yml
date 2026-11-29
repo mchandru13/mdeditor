@@ -178,6 +178,7 @@ jobs:
           dpkg -L markdown-editor
 
       - name: Installed package registers its MIME type and desktop entry
+        shell: bash
         run: |
           set -euo pipefail
           echo "--- desktop entry ---"
