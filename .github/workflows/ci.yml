@@ -182,14 +182,18 @@ jobs:
         run: |
           set -euo pipefail
 
-          # The desktop file is named after productName ("Markdown Editor"), so it
-          # contains a space and must not be hard-coded. Exactly one must exist.
-          mapfile -t entries < <(find /usr/share/applications -name '*.desktop' -maxdepth 1)
-          if [ "${#entries[@]}" -ne 1 ]; then
-            echo "expected one .desktop entry, found ${#entries[@]}: ${entries[*]:-none}"
+          # Ask dpkg which files this package installed, rather than scanning
+          # /usr/share/applications: the container already has unrelated entries
+          # (python3.10.desktop comes in with the build dependencies).
+          package=$(dpkg-deb -f src-tauri/target/release/bundle/deb/*.deb Package)
+          echo "package: $package"
+          dpkg -L "$package"
+
+          entry=$(dpkg -L "$package" | grep -E '/applications/[^/]+\.desktop$' || true)
+          if [ -z "$entry" ]; then
+            echo "package installs no .desktop entry"
             exit 1
           fi
-          entry="${entries[0]}"
           echo "--- $entry ---"
           cat "$entry"
 
@@ -225,10 +229,15 @@ jobs:
           icon_found=no
           for dir in /usr/share/icons/hicolor/*/apps /usr/share/pixmaps; do
             for candidate in "$dir/$icon".png "$dir/$icon".svg "$dir/$icon".xpm; do
-              [ -f "$candidate" ] && icon_found=$candidate
+              if [ -f "$candidate" ]; then
+                icon_found=$candidate
+              fi
             done
           done
-          [ "$icon_found" != no ] || { echo "icon '$icon' not installed"; exit 1; }
+          if [ "$icon_found" = no ]; then
+            echo "icon '$icon' not installed"
+            exit 1
+          fi
           echo "Icon ok: $icon_found"
 
           # Point the packaged check at the installed binary, not target/release.
