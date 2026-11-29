@@ -200,16 +200,48 @@ try {
   // Ctrl+= or Ctrl+0. Its zoom control does not document Ctrl+0, so a swallowed
   // key would leave Actual Size dead in the packaged app while every jsdom test
   // passed. The brand is measured too: whole-webview zoom would scale it.
-  const articleZoom = () =>
-    page.evaluate(() => {
+  //
+  // The article animates its width and padding (120ms in viewer.css), and a width
+  // change re-wraps the text, so its height keeps moving after a keypress.
+  // Measuring immediately read a mid-transition value: the inline zoom became
+  // 1.25 while the height was still 604, which looks like "zoom does nothing" and
+  // is the same defect that flaked `check:ui`. Wait for the height to hold still
+  // for several frames — one identical frame is not enough, the animation
+  // plateaus mid-flight.
+  const settleArticle = () =>
+    page.evaluate(async () => {
+      const article = document.querySelector('.markdown-body');
+      if (!article) return;
+      const height = () => Math.round(article.getBoundingClientRect().height);
+      let previous = height();
+      let stable = 0;
+      for (let frame = 0; frame < 90; frame += 1) {
+        await new Promise((done) => requestAnimationFrame(done));
+        const current = height();
+        stable = current === previous ? stable + 1 : 0;
+        previous = current;
+        if (stable >= 5) return;
+      }
+    });
+
+  const articleZoom = async () => {
+    await settleArticle();
+    return page.evaluate(() => {
       const article = document.querySelector('.markdown-body');
       const brand = document.querySelector('.brand');
+      // Measure a content element, not the sheet. `.markdown-body` carries
+      // `min-height: 100%`, so on a document shorter than the pane the sheet is
+      // pinned to the viewport height and does not change with zoom — it even
+      // shrinks slightly as the wider sheet re-wraps. The heading scales with the
+      // zoom, which is what "the document is zoomed" actually means.
+      const heading = document.querySelector('.markdown-body h1');
       return {
         inline: article.style.zoom,
-        height: Math.round(article.getBoundingClientRect().height),
+        height: Math.round(heading.getBoundingClientRect().height),
         brand: Math.round(brand.getBoundingClientRect().height),
       };
     });
+  };
 
   // Start from a known level. The zoom persists, so a previous session — or the
   // repo build and the installed copy sharing one settings.json — can leave it
@@ -224,6 +256,9 @@ try {
     zoomed.inline === '1.25' && zoomed.height > zoomBase.height && zoomed.brand === zoomBase.brand,
     JSON.stringify({ base: zoomBase, zoomed }),
   );
+  // The brand is the control: whole-webview zoom would scale it too. The heading
+  // growing while the brand does not is what distinguishes document zoom from
+  // application zoom, and it is what this assertion is really about.
 
   await page.keyboard.press('Control+0');
   const zoomRestored = await articleZoom();
