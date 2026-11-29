@@ -128,8 +128,15 @@ every page marker were all verified — scripted where possible, by hand for the
 three that needed an interactive session. Nothing in `manual-check/README.md`
 still requires a human.
 
-The next real task is **keyboard tab reordering** (`ROADMAP.md` §1.3, ~1 hour: a
-`move` action in the reducer plus tests).
+The next real task is **§1.5, menu/toolbar duplication** — and only if it bothers
+you in daily use, because it is cosmetic rather than a defect. **§1.3 (tab
+reordering) and §1.4 (toolbar overflow) are both done**, in 1.1.6 and unreleased
+respectively; see §1.3/§1.4 for what they changed and why.
+
+**Unreleased on `master` after v1.1.6:** the Help dialog now advertises the
+tab-strip keys and the long-missing `Ctrl+N`, and the header no longer hides
+controls at the 1024px minimum width. Both are user-visible fixes, so a 1.1.7 is
+the natural next release. Nothing is tagged.
 
 **UI Automation findings (2026-11-29), so nobody re-derives them.** The dialogs are
 more reachable than this repo previously claimed, but not fully:

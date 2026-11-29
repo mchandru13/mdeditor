@@ -122,14 +122,19 @@ Changing anything above requires updating `README.md` §Security and
 Run what the change touches; run more when unsure.
 
 ```bash
-npm test                 # 337 Vitest tests
-npm run test:rust        # 40 cargo tests
+npm test                 # 486 Vitest tests
+npm run test:rust        # 43 cargo tests
 npm run typecheck && npm run lint && npm run build
 npm run check:ui         # needs `npm run preview` on :4173 and Edge
 npm run check:app        # packaged app over CDP; needs a release build
 npm run check:e2e        # full session against the packaged app
 npm run check:security   # attack probes against the packaged app
+npm run check:linux      # Linux .deb over WebDriver; needs tauri-driver + xvfb
 ```
+
+Counts move every release; `ROADMAP.md`'s "Current state" paragraph is the
+authoritative figure. If one of these disagrees with it, the ROADMAP is right and
+this comment is stale.
 
 Notes that save time:
 

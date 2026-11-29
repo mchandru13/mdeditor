@@ -5,17 +5,18 @@ application builds, runs and passes its automated checks. Items are grouped by
 whether they are defects, deliberate limits, or enhancements that were considered
 and consciously deferred.
 
-Current state: 441 TypeScript tests and 43 Rust tests pass. All four automatable
-packaged-app checks were re-run against the newly installed build, not just the
-bundle in this checkout: `check:ui` 30/30, `check:app` 10 passed and 1 skipped
-(no file tab in the session to restore), `check:e2e` 20/20 and `check:security`
-13/13 — the security check restores `settings.json` afterwards. A real-Chromium
-probe also confirmed single Replace in Split Mode, match stepping that does not
-edit the document, and exactly one document per File → New click. `check:menu`
-could not be re-run — UI Automation hung expanding a submenu and the process had
-to be killed — and last passed 5/5 on 1.1.1. File associations for `.md` and
-`.markdown` are registered by the installer and verified by double-click and
-second-instance forwarding.
+Current state (2026-11-29, on `master` after 1.1.6): **486 TypeScript tests and 43
+Rust tests** pass. The packaged checks were run against a freshly built binary, not
+just the bundle in this checkout: `check:ui` 39/39, `check:app` 11/11 (no file tab
+in the session to restore), `check:e2e` 20/20, `check:security` 13/13 and, on
+Linux, `check:linux` 12/12 against an installed `.deb` — the security check restores
+`settings.json` afterwards. `check:menu` still cannot be re-run: UI Automation hung
+expanding a submenu and the process had to be killed; it last passed 5/5 on 1.1.1.
+File associations for `.md` and `.markdown` are registered by the installer and
+verified by double-click and second-instance forwarding.
+
+**Counts in older sections of this file are historical.** Where a figure below
+disagrees with the line above, the line above is current.
 
 1.1.4 adds a reading page and fixes two layout defects, one of which shipped in
 1.1.3:
@@ -179,6 +180,12 @@ discipline, focus, and that plain arrows still navigate), 1 persistence case, an
 a `check:ui` assertion in real Chromium that the strip actually reorders and focus
 follows the moved tab. Verified the tests can fail by reintroducing the two bugs
 they guard (missing modifier check; missing clamp).
+
+**Two errors in the plan, caught before they reached code:** it claimed
+`Alt+Shift+Arrow` is unbound in the editor (it is `selectSyntaxLeft`) and
+misattributed CodeMirror's `Ctrl+Shift+Arrow` binding. Neither changed the design —
+the handler is scoped to the tab strip — but the stated reasoning was wrong, which
+is worth remembering next time a "these keys are free" assumption goes into a plan.
 
 **Remaining, if ever wanted:** ~2 hours for pointer dragging with an accessible
 fallback.

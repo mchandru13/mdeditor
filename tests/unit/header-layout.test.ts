@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-import { readCssRule, readMediaRules } from './helpers/css';
+import { readCssRule, readCssRules, readMediaRules } from './helpers/css';
 
 /**
  * The header must not hide controls at the app's own minimum width.
@@ -24,10 +24,16 @@ describe('header layout at narrow widths', () => {
   const CSS = 'src/styles/app.css';
 
   it('keeps one row by default', () => {
-    // Explicit `nowrap` matters: wrapping unconditionally would let the header
-    // break at any width if content grew later, which is a silent layout change.
-    const base = readCssRule(CSS, '.app-header');
-    expect(base).toContain('flex-wrap: nowrap');
+    // Asserted against the *base* rule specifically, not through `readCssRule`,
+    // which joins every matching rule including ones nested in media queries. With
+    // the joined form this test would pass on the narrow-width `wrap` rule alone —
+    // it happens to fail today only because the media rule says `wrap` and not
+    // `nowrap`, which is luck rather than design.
+    const bodies = readCssRules(CSS, '.app-header');
+    const nowrap = bodies.filter((body) => body.includes('flex-wrap: nowrap'));
+    expect(nowrap).toHaveLength(1);
+    // And it must be the rule outside any media query, i.e. the default.
+    expect(nowrap[0]).not.toMatch(/@media/);
   });
 
   it('wraps the header below the measured threshold', () => {

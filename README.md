@@ -108,12 +108,12 @@ Two GitHub Actions workflows live in `.github/workflows/`:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 441 tests, production build, and `check:ui` in Edge — plus `cargo test` and a Linux job that builds the `.deb` and runs `check:linux` |
+| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 486 tests, production build, and `check:ui` in Edge — plus `cargo test` and a Linux job that builds the `.deb` and runs `check:linux` |
 | `Release` | a `v*` tag, or manual dispatch | builds the NSIS/MSI installers on Windows and the `.deb` in a Linux container, then a single job publishes all three with checksums |
 
 The Linux build runs in a pinned `ubuntu:22.04` container rather than on `ubuntu-latest`, because the glibc floor is set by the build machine and a newer runner image would silently raise the minimum supported distribution. `src-tauri/tauri.linux.conf.json` supplies the Linux targets, so the shared config still builds NSIS and MSI unchanged.
 
-`check:linux` runs in CI, not in the release workflow. It has no track record yet, and a check that has never passed should be able to block a pull request rather than a release.
+`check:linux` runs in CI, not in the release workflow. It is green and has been since it was added, but it has no track record across a release cycle yet, and a check that could block a release should have one first. Move it to the release job once it has survived a few changes.
 
 A manual `Release` run builds all the installers and keeps them as workflow artifacts without publishing, which is the way to test packaging changes.
 
