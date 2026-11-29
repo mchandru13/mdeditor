@@ -418,21 +418,27 @@ baseline.
 
 ### 4a.6 Not verified yet
 
-Needed before planning dates, and it needs a real install rather than reasoning:
-
-- How the app behaves under **WebKitGTK rather than WebView2**. Two specific
-  areas: the search highlight, which uses the CSS Custom Highlight API with a
-  `<mark>` fallback, and `overflow: clip` on `.workspace` (§1.4 and the 1.1.4
-  notes) — both have WebKit-specific behaviour.
-- Whether EL9's `webkit2gtk4.1` is current enough for the Rust `webkit2gtk`
-  bindings this crate graph resolves.
+- ~~How the app behaves under WebKitGTK rather than WebView2, specifically the
+  search highlight and `overflow: clip`.~~ **Answered 2026-11-29** — see below.
+  Both are now asserted in `npm run check:linux`.
+- ~~Whether EL9's `webkit2gtk4.1` is current enough.~~ **Answered**: EL9 has no
+  WebKitGTK 4.1 at all (§4a.3), so the question does not arise.
 - The Flatpak sandbox and file access. The asset protocol is scoped by
   `allow_asset_dir` at runtime; under Flatpak that has to be reconciled with the
-  portal, and the per-document *Load images* path has to be re-checked.
+  portal, and the per-document *Load images* path has to be re-checked. Still
+  open, and the reason Flatpak remains separate work.
 
-Effort estimate: **2–3 days** for the `.deb` + `.rpm` matrix including the
-`assetOrigin()` fix (§4a.2 item 1) and CI wiring; **a further 2–3 days** for
-Flatpak done properly.
+Measured under WebKitGTK, from the installed `.deb` (CI run at `dc7b8ba`+):
+
+| Behaviour | Result | Why it mattered |
+|---|---|---|
+| CSS Custom Highlight API | **available**, and the highlighter used it (`ranges=2`, `marks=0`) rather than the `<mark>` fallback | The fallback mutates the DOM; had the engine taken it silently, a DOM-mutating path would be what Linux users got. The check asserts the path matches `hasApi`, so a fallback cannot pass as a success. |
+| Search actually highlights | `1 of 1` with 2 ranges registered | Proves the API is not merely present but driven correctly. |
+| `overflow: clip` on `.workspace` | **honoured**: `overflowY=clip`, and `scrollTop = 500` left it at 0 (`scrollHeight` 699 = `clientHeight` 699) | If WebKit had ignored `clip` it would fall back to `hidden`, which is still programmatically scrollable — the exact bug 1.1.4 fixed. It does not recur on Linux. |
+
+Effort estimate, revised: the `.deb` and its checks are done (the original 2–3
+days covered a `.rpm` that turned out to be impossible). **Flatpak is the only
+remaining packaging work**, and it is 2–3 days plus the sandbox questions above.
 
 ### 4a.7 What was actually verified (2026-11-29)
 
@@ -479,8 +485,12 @@ some still has not.
   - the system maps `*.md` to `text/markdown`
     (`50:text/markdown:*.md` in `/usr/share/mime/globs2`), so the association
     points at a type the desktop actually assigns.
-  - `check:linux` passes 6/6 **against `/usr/bin/mdeditor`**, the installed
-    binary, not the build output in `target/release`.
+  - `check:linux` passes 12/12 **against `/usr/bin/mdeditor`**, the installed
+    binary, not the build output in `target/release`. That includes the two
+    behaviours §4a.6 previously listed as needing a real WebKitGTK: the CSS
+    Custom Highlight API is present **and used** (`ranges=2`, `marks=0`, status
+    `1 of 1`), and `.workspace` honours `overflow: clip` — setting
+    `scrollTop = 500` leaves it at 0, so the 1.1.4 scroll bug does not recur.
 
   Note for anyone re-checking: `xdg-mime query filetype x.md` reports
   `text/plain`. That is not a packaging fault — headless, it falls back to
@@ -499,10 +509,12 @@ some still has not.
   (In practice `text/x-markdown` is an alias of `text/markdown` on jammy, so this
   is theoretical.)
 - **The print path** (`window.print()`) has no Linux verification.
-- **Linux underneath WebKitGTK in general.** The search highlight (CSS Custom
-  Highlight with a `<mark>` fallback) and `overflow: clip` on `.workspace` are
-  both WebKit-sensitive and neither has been checked. The smoke check covers the
-  preview and the asset protocol, not those.
+- **Linux underneath WebKitGTK in general.** *The two known-specific areas are
+  now checked* — the CSS Custom Highlight API and `overflow: clip` both behave
+  correctly under WebKitGTK (§4a.6 has the measurements). What remains is the
+  general case: the app has not been used in a real desktop session, so
+  interaction, focus, IME and rendering of unusual documents on that engine are
+  unexercised.
 - **No real desktop session.** CI runs under `xvfb`, so window-manager
   integration, the launcher and double-click-to-open through the file manager are
   untested; only the files those features rely on are.

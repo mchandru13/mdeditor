@@ -113,11 +113,17 @@ The installed-package check is green in CI. `apt install` works, the package
 installs as `markdown-editor` to `/usr/bin/mdeditor`, the desktop entry declares
 `MimeType=text/markdown` and resolves `Exec=mdeditor` through PATH, its `Icon=`
 resolves to an installed PNG, `*.md` maps to `text/markdown` in the system glob
-table, and `check:linux` passes 6/6 **against the installed binary** rather than
-the build output.
+table, and `check:linux` passes 12/12 **against the installed binary** rather
+than the build output. That now includes the two WebKit-specific behaviours §4a.6
+had listed as uncheckable: the CSS Custom Highlight API is present **and used**
+(`ranges=2`, `marks=0`, status `1 of 1`), and `.workspace` honours
+`overflow: clip` — `scrollTop = 500` leaves it at 0, so the 1.1.4 scroll bug does
+not recur on Linux.
 
 **Next, in order:** decide the EL9 question (drop it, or reach the RHEL family by
-Flatpak — §4a.4); then, if the RHEL family still matters, build the Flatpak.
+Flatpak — §4a.4); then, if the RHEL family still matters, build the Flatpak, which
+is now the only remaining packaging work. Its open question is the sandbox versus
+the asset protocol (§4a.6).
 
 ## Hard-won context worth not rediscovering
 
