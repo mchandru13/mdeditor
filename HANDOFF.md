@@ -109,19 +109,15 @@ EPEL enabled. The RPM matrix entry was removed rather than left failing; §4a.3
 has the evidence. **So the "Ubuntu + EL9" decision no longer holds for EL9** and
 needs a product decision (drop EL9, or reach it by Flatpak).
 
-The installed-package step is wired into CI and `apt install` worked: the package
-installs as `markdown-editor` to `/usr/bin/mdeditor`, with
-`/usr/share/applications/Markdown Editor.desktop` declaring
-`MimeType=text/markdown` and `Icon=mdeditor`. The remaining assertions (Exec on
-PATH, `xdg-mime` resolution, icon file, then `check:linux` against the installed
-binary) have not yet gone green — the last attempt was blocked by
-`archive.ubuntu.com` being unreachable from the runner, which also broke the
-unmodified release workflow at the same step. Re-run CI; that step is expected to
-pass now.
+The installed-package check is green in CI. `apt install` works, the package
+installs as `markdown-editor` to `/usr/bin/mdeditor`, the desktop entry declares
+`MimeType=text/markdown` and resolves `Exec=mdeditor` through PATH, its `Icon=`
+resolves to an installed PNG, `*.md` maps to `text/markdown` in the system glob
+table, and `check:linux` passes 6/6 **against the installed binary** rather than
+the build output.
 
-**Next, in order:** confirm CI is green (the network outage is not a code
-problem); decide the EL9 question; if the RHEL family still matters, Flatpak is
-the route (§4a.4).
+**Next, in order:** decide the EL9 question (drop it, or reach the RHEL family by
+Flatpak — §4a.4); then, if the RHEL family still matters, build the Flatpak.
 
 ## Hard-won context worth not rediscovering
 

@@ -469,48 +469,52 @@ some still has not.
 - The whole Linux CI job — container, dependencies, `tauri-driver`, the build and
   the check — is green as of `5bf9dbb`.
 
+- **The installed package works** (CI run 141298016415, green). `apt install`
+  succeeds; the package installs as `markdown-editor`:
+  - binary `/usr/bin/mdeditor`, and the desktop entry's `Exec=mdeditor` resolves
+    to it through `PATH` (which is how the Desktop Entry spec defines `Exec`);
+  - `/usr/share/applications/Markdown Editor.desktop` — named from `productName`,
+    so it contains a space — declares `MimeType=text/markdown` and `Icon=mdeditor`;
+  - `Icon=` resolves to `/usr/share/icons/hicolor/32x32/apps/mdeditor.png`;
+  - the system maps `*.md` to `text/markdown`
+    (`50:text/markdown:*.md` in `/usr/share/mime/globs2`), so the association
+    points at a type the desktop actually assigns.
+  - `check:linux` passes 6/6 **against `/usr/bin/mdeditor`**, the installed
+    binary, not the build output in `target/release`.
+
+  Note for anyone re-checking: `xdg-mime query filetype x.md` reports
+  `text/plain`. That is not a packaging fault — headless, it falls back to
+  `libmagic`, and Markdown has no magic bytes. Assert the glob table instead.
+
 **Still not verified:**
 
 - **No `.rpm` exists, and one cannot be built on EL9** — this is now a finding
   rather than a gap. §4a.3 has the evidence: EL9 ships only WebKitGTK 4.0 and
   Tauri 2 links `webkit2gtk-4.1`. The RPM job was removed from the release
   workflow on 2026-11-29 rather than left failing.
-- **The installed package.** `apt install ./…deb` is wired into CI and **ran
-  successfully**: the package installs as `markdown-editor` to `/usr/bin/mdeditor`,
-  and the desktop entry is `/usr/share/applications/Markdown Editor.desktop` —
-  named from `productName`, so it contains a space. Its contents were seen:
-
-  ```ini
-  Exec=mdeditor
-  MimeType=text/markdown
-  Icon=mdeditor
-  Type=Application
-  StartupWMClass=mdeditor
-  ```
-
-  So `MimeType=text/markdown` is declared and the binary is where it should be.
-  **Not yet asserted green:** the full step (Exec-on-PATH, `xdg-mime` resolving a
-  `.md` to `text/markdown`, `Icon=` resolving to an installed file, then running
-  `check:linux` against `/usr/bin/mdeditor`). It passed every assertion up to the
-  `Exec` one, which was a bug in the check (see below), and the run after that fix
-  was blocked by a runner network outage rather than by the package.
 - **No MIME XML is shipped.** The association lives only in the desktop entry's
   `MimeType=`. That is sufficient for the standard `text/markdown`, but it means
   there is no `.xml` to widen if a desktop expects `text/x-markdown` — the
   association would have to come from `bundle.fileAssociations.mimeType` instead.
+  (In practice `text/x-markdown` is an alias of `text/markdown` on jammy, so this
+  is theoretical.)
 - **The print path** (`window.print()`) has no Linux verification.
 - **Linux underneath WebKitGTK in general.** The search highlight (CSS Custom
   Highlight with a `<mark>` fallback) and `overflow: clip` on `.workspace` are
   both WebKit-sensitive and neither has been checked. The smoke check covers the
   preview and the asset protocol, not those.
+- **No real desktop session.** CI runs under `xvfb`, so window-manager
+  integration, the launcher and double-click-to-open through the file manager are
+  untested; only the files those features rely on are.
 
 **Bugs in the checks themselves, found only by running them:** a timing race that
 read the tab before `--file` was handled; `Number(x) || -1` turning a real match
 at index 0 into a miss; a measurement taken mid-transition in `browser-check.mjs`;
 `set -o pipefail` under `sh` (dash); "exactly one .desktop in
-/usr/share/applications" when the container already had `python3.10.desktop`; and
+/usr/share/applications" when the container already had `python3.10.desktop`;
 treating `Exec=mdeditor` as a path when the Desktop Entry spec resolves it
-through `PATH`. None of these were visible by reading the code.
+through `PATH`; and `xdg-mime query filetype` as a MIME oracle when it degrades to
+`libmagic`. None of these were visible by reading the code.
 
 ---
 
