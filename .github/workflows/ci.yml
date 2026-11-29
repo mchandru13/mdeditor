@@ -130,16 +130,22 @@ jobs:
           # The image points apt at http://archive.ubuntu.com, which has been
           # unreachable from these runners at times - port 80 timing out while
           # https:// worked everywhere else (checkout, npm and docker pull all
-          # succeeded). Try the mirror as configured, and fall back to https,
-          # which is the same archive without the port-80 dependency. The retry
-          # is not the fix for a genuine outage, but it costs one round trip and
-          # turns a hard failure into a warning when only port 80 is blocked.
-          if ! apt-get update; then
-            echo "::warning::apt over http failed; retrying over https"
-            sed -i 's|http://archive.ubuntu.com|https://archive.ubuntu.com|g; s|http://security.ubuntu.com|https://security.ubuntu.com|g' \
-              /etc/apt/sources.list
-            apt-get update
+          # succeeded in the same job).
+          #
+          # Rewrite whichever sources files this image actually uses. Modern
+          # Ubuntu publishes the deb822 format under /etc/apt/sources.list.d,
+          # which is *not* read from /etc/apt/sources.list - editing that file
+          # alone silently did nothing and apt kept retrying port 80.
+          sources=$(grep -rlsE 'http://(archive|security)\.ubuntu\.com' \
+            /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
+          if [ -n "$sources" ]; then
+            echo "Rewriting: $sources"
+            # shellcheck disable=SC2086
+            sed -i 's|http://archive\.ubuntu\.com|https://archive.ubuntu.com|g; s|http://security\.ubuntu\.com|https://security.ubuntu.com|g' $sources
+          else
+            echo "::warning::no http:// mirrors found to rewrite"
           fi
+          apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             git ca-certificates curl
 
