@@ -10,17 +10,16 @@ jobs:
       - run: |
           apt-get update || true
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates shared-mime-info xdg-utils file || true
+            ca-certificates shared-mime-info || true
 
-      - name: what type is a .md on jammy
+      - name: the glob table is authoritative, not libmagic
         shell: bash
         run: |
-          printf '# heading\n\n- a list\n' > /tmp/probe.md
-          echo "xdg-mime filetype: $(xdg-mime query filetype /tmp/probe.md)"
-          echo "file -i:            $(file -i /tmp/probe.md)"
-          echo "--- does shared-mime-info know text/markdown ---"
-          grep -rl 'text/markdown' /usr/share/mime/ 2>/dev/null | head -5 || echo "none"
-          echo "--- aliases containing markdown ---"
-          grep -rn 'markdown' /usr/share/mime/aliases 2>/dev/null | head -5 || echo "none"
-          echo "--- version ---"
-          dpkg -s shared-mime-info 2>/dev/null | grep -E '^Version'
+          echo "--- text/markdown declaration ---"
+          cat /usr/share/mime/text/markdown.xml
+          echo "--- globs that map md ---"
+          grep -n 'md' /usr/share/mime/globs2 | grep -i markdown
+          echo "--- is text/markdown in the glob table at all ---"
+          grep -c 'text/markdown' /usr/share/mime/globs2
+          echo "--- aliases ---"
+          grep -n 'markdown' /usr/share/mime/aliases
