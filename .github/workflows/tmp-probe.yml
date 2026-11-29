@@ -1,7 +1,6 @@
 name: Probe
 
-# Throwaway: does a `#` comment between backslash-continued lines break the
-# step's shell invocation in a container job?
+# Throwaway: isolate which part of the RPM dependency step breaks the container.
 on: workflow_dispatch
 
 jobs:
@@ -9,17 +8,21 @@ jobs:
     runs-on: ubuntu-22.04
     container: rockylinux:9
     steps:
-      - name: A - plain multiline, no comment
-        run: |
-          echo "A ok"
-          dnf install -y file \
-            wget \
-            which
+      - name: 1 - epel-release
+        run: dnf install -y epel-release
 
-      - name: B - comment inside a continuation
+      - name: 2 - group install c-development
+        run: dnf group install -y "c-development"
+
+      - name: 3 - webkit deps
         run: |
-          echo "B starting"
+          dnf install -y pkgconf-pkg-config wget file rpm-build openssl-devel
+
+      - name: 4 - the webkit/gtk packages
+        run: |
           dnf install -y \
-            # this comment sits inside the continuation
-            curl-minimal \
-            tree
+            webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel \
+            librsvg2-devel libxdo-devel
+
+      - name: 5 - still alive
+        run: echo "container survived"
