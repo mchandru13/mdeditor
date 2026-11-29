@@ -3,9 +3,10 @@ name: Probe
 on: workflow_dispatch
 
 jobs:
-  # Does a different shell still work after setup-node? Tells us whether `sh`
-  # was deleted or whether PATH lost /bin.
-  bash-shell:
+  # Confirm the diagnosis: after setup-node the container's PATH has been
+  # replaced, so the runner cannot resolve `sh` even though it exists. bash is
+  # resolved by absolute path, which is why it survived.
+  confirm:
     runs-on: ubuntu-22.04
     container: rockylinux:9
     steps:
@@ -14,41 +15,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: check with bash
+      - name: inspect
         shell: /usr/bin/bash -e {0}
         run: |
           echo "PATH=$PATH"
-          ls -l /bin/sh || echo "NO /bin/sh"
-          node --version
+          ls -l /bin/sh /usr/bin/sh 2>&1
+          echo "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" >> "$GITHUB_PATH"
 
-  # The alternative: Node from the official tarball, no setup-node action.
-  manual-node:
-    runs-on: ubuntu-22.04
-    container: rockylinux:9
-    steps:
-      - run: dnf install -y git ca-certificates
-      - uses: actions/checkout@v7
-      - name: install node 24 from the tarball
+      - name: does plain sh work again
         run: |
-          curl -fsSL -o /tmp/node.tar.xz https://nodejs.org/dist/v24.11.0/node-v24.11.0-linux-x64.tar.xz
-          mkdir -p /opt/node
-          tar -xJf /tmp/node.tar.xz -C /opt/node --strip-components=1
-          /opt/node/bin/node --version
-          echo "/opt/node/bin" >> "$GITHUB_PATH"
-      - name: check sh survives
-        run: |
-          ls -l /bin/sh && node --version && npm --version
-
-  # The EL9-provided Node, as a third option.
-  dnf-node:
-    runs-on: ubuntu-22.04
-    container: rockylinux:9
-    steps:
-      - run: dnf install -y git ca-certificates
-      - name: install node from appstream
-        run: |
-          dnf module list nodejs 2>&1 | head -12
-          dnf install -y nodejs npm || true
-          node --version 2>&1 || echo "no node"
-      - name: check sh survives
-        run: ls -l /bin/sh && echo ok
+          echo "PATH=$PATH"
+          node --version && npm --version
