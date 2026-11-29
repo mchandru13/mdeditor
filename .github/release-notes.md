@@ -1,14 +1,16 @@
 # Markdown Editor {version}
 
-A local-first Markdown viewer and editor for Windows. This build was produced by
+A local-first Markdown viewer and editor. This build was produced by
 GitHub Actions from the `v{version}` tag.
 
 ## Download
 
 | File | Use |
 |---|---|
-| `Markdown Editor_{version}_x64-setup.exe` | **Install this.** Per-user, no admin prompt. |
-| `Markdown Editor_{version}_x64_en-US.msi` | For managed deployment (Group Policy, Intune). |
+| `Markdown Editor_{version}_x64-setup.exe` | **Install this on Windows.** Per-user, no admin prompt. |
+| `Markdown Editor_{version}_x64_en-US.msi` | Windows, for managed deployment (Group Policy, Intune). |
+| `mdeditor_{version}_amd64.deb` | Ubuntu 22.04 and 24.04, and Debian 12. |
+| `mdeditor-{version}-1.x86_64.rpm` | RHEL 9, Rocky 9, AlmaLinux 9 and Oracle Linux 9. |
 
 ## What it does
 
@@ -61,9 +63,17 @@ Still the reason to upgrade if you are on an older version:
 
 ## Requirements
 
+**Windows**
+
 - Windows 10 or 11, x64 (ARM64 runs this build under emulation)
 - **WebView2 Runtime**: preinstalled on Windows 11 and updated Windows 10. If missing, the installer downloads Microsoft's bootstrapper (~2 MB) and needs a network connection.
 - No administrator rights, no VC++ redistributable, no .NET or Java. About 13 MB of disk, into `%LOCALAPPDATA%\Markdown Editor`.
+
+**Linux**
+
+- Ubuntu 22.04 or 24.04, or RHEL 9 / Rocky 9 / AlmaLinux 9 / Oracle Linux 9.
+- `libwebkit2gtk-4.1` (Ubuntu) or `webkit2gtk4.1` (EL9), plus GTK 3. Both are pulled in by the package's declared dependencies.
+- Anything older (Ubuntu 20.04, RHEL 7, EL8) is **not** supported by these packages: the `.deb` and the RPM have different glibc baselines (2.35 and 2.34) and neither works below its own. Flatpak is the planned answer for those; it is not published yet.
 
 ## Two things that look like problems but are not
 

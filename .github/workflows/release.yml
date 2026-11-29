@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   package:
-    name: Build and publish installers
+    name: Build and publish Windows installers
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -49,7 +49,6 @@ jobs:
             throw "Tag ${{ github.ref_name }} does not match version $version. Expected v$version."
           }
           Write-Host "Version $version is consistent across package.json, Cargo.toml and tauri.conf.json."
-          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Build application and installers
         run: npm run tauri:build
@@ -62,41 +61,165 @@ jobs:
           Copy-Item "src-tauri/target/release/bundle/nsis/*.exe" $staging
           Copy-Item "src-tauri/target/release/bundle/msi/*.msi" $staging
           Get-ChildItem $staging | ForEach-Object { "{0}  {1:N2} MiB" -f $_.Name, ($_.Length / 1MB) }
-          "STAGING=$staging" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: installers-${{ github.ref_name }}
+          name: windows-installers
           path: ${{ runner.temp }}/installers/*
           if-no-files-found: error
 
-      # Runs on manual builds too, so the note and checksum generation is not
-      # first exercised on a real release.
-      - name: Compose release notes
-        shell: pwsh
+  # Linux is built inside a container because the glibc floor comes from the
+  # build machine, not from the code. Ubuntu 22.04 is 2.35 and EL9 is 2.34, so
+  # Ubuntu's is *newer*: a binary built on 22.04 will not start on EL9, which is
+  # why the .deb and the RPM cannot share one build baseline (ROADMAP.md §4a.3).
+  #
+  # `runs-on: ubuntu-22.04` is required rather than `ubuntu-latest`: the job
+  # runs in a container, so the container image sets glibc, but pinning the host
+  # keeps the runner image from drifting under us unnoticed.
+  linux-package:
+    name: Build Linux ${{ matrix.format }} package
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - format: deb
+            container: ubuntu:22.04
+            glob: src-tauri/target/release/bundle/deb/*.deb
+          - format: rpm
+            container: rockylinux:9
+            glob: src-tauri/target/release/bundle/rpm/*.rpm
+    steps:
+      # The images are minimal: `git` is not present in either, and checkout
+      # otherwise falls back to downloading a tarball over the REST API, which
+      # also loses the tag refs the version check does not need but the
+      # submodules and any `git describe` would.
+      - name: Install git for checkout
         run: |
-          $rows = Get-ChildItem $env:STAGING | ForEach-Object {
-            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLower()
-            '| `{0}` | `{1}` |' -f $_.Name, $hash
-          }
-          $checksums = @('', '## Checksums', '', '| File | SHA-256 |', '|---|---|') + $rows
-          $notes = (Get-Content .github/release-notes.md -Raw) -replace '\{version\}', $env:APP_VERSION
-          $notes = $notes.TrimEnd() + "`n" + ($checksums -join "`n") + "`n"
-          $path = Join-Path $env:RUNNER_TEMP "notes.md"
-          Set-Content -Path $path -Value $notes -Encoding utf8
-          "NOTES=$path" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          if command -v apt-get >/dev/null 2>&1; then
+            apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+          else
+            dnf install -y git ca-certificates
+          fi
 
-          Write-Host "--- notes preview ---"
-          Get-Content $path | Select-Object -First 4
-          Get-Content $path | Select-Object -Last 6
+      - uses: actions/checkout@v7
+
+      # The container images ship no Node, and neither ships a new enough one,
+      # so Node comes from the action rather than the distro.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: linux-${{ matrix.format }}
+
+      # Tauri 2 needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev` /
+      # `webkit2gtk4.1-devel`); the 4.0 line is not enough. This follows Tauri's
+      # documented Linux prerequisites. `libssl`/`openssl-devel` are installed
+      # because those docs list them, even though this crate graph resolves
+      # reqwest with rustls and does not link OpenSSL; leaving it out trades a
+      # few MiB in the container for a failure mode nobody has run yet.
+      - name: Install build dependencies (deb)
+        if: matrix.format == 'deb'
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential pkg-config curl wget file libssl-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev
+
+      - name: Install build dependencies (rpm)
+        if: matrix.format == 'rpm'
+        run: |
+          dnf install -y epel-release
+          dnf group install -y "c-development"
+          dnf install -y \
+            pkgconf-pkg-config curl wget file rpm-build openssl-devel \
+            webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel \
+            librsvg2-devel libxdo-devel
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Same gate as the Windows job: a package whose file name disagrees with
+      # the tag is worse than no package.
+      - name: Verify tag and version agree
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          packageVersion=$(node -p "require('./package.json').version")
+          cargoVersion=$(sed -n 's/^version *= *"\(.*\)"/\1/p' src-tauri/Cargo.toml | head -1)
+          if [ "$packageVersion" != "$version" ] || [ "$cargoVersion" != "$version" ]; then
+            echo "Versions disagree: package.json=$packageVersion Cargo.toml=$cargoVersion tauri.conf.json=$version"
+            exit 1
+          fi
+          if [ "${{ github.event_name }}" = "push" ] && [ "v$version" != "${{ github.ref_name }}" ]; then
+            echo "Tag ${{ github.ref_name }} does not match version $version."
+            exit 1
+          fi
+          echo "Version $version is consistent."
+
+      # tauri.linux.conf.json adds the deb/rpm targets, so the shared
+      # tauri.conf.json keeps building nsis/msi on Windows unchanged.
+      - name: Build package
+        run: npm run tauri:build
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.format }}
+          path: ${{ matrix.glob }}
+          if-no-files-found: error
+
+  # One publisher, so the four artifacts land on one release without three jobs
+  # racing to create it and overwriting each other's notes.
+  publish:
+    name: Publish release
+    needs: [package, linux-package]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v5
+        with:
+          path: ${{ runner.temp }}/installers
+          merge-multiple: true
+
+      - name: Compose release notes
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          staging="$RUNNER_TEMP/installers"
+          {
+            sed "s/{version}/$version/g" .github/release-notes.md | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
+            echo
+            echo "## Checksums"
+            echo
+            echo "| File | SHA-256 |"
+            echo "|---|---|"
+            cd "$staging"
+            for file in *; do
+              echo "| \`$file\` | \`$(sha256sum "$file" | cut -d' ' -f1)\` |"
+            done
+          } > "$RUNNER_TEMP/notes.md"
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "--- notes preview ---"
+          head -4 "$RUNNER_TEMP/notes.md"
+          tail -6 "$RUNNER_TEMP/notes.md"
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v3
         with:
           name: Markdown Editor ${{ env.APP_VERSION }}
-          body_path: ${{ env.NOTES }}
+          body_path: ${{ runner.temp }}/notes.md
           files: ${{ runner.temp }}/installers/*
           fail_on_unmatched_files: true
           generate_release_notes: true

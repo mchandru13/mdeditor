@@ -5,7 +5,7 @@ application builds, runs and passes its automated checks. Items are grouped by
 whether they are defects, deliberate limits, or enhancements that were considered
 and consciously deferred.
 
-Current state: 437 TypeScript tests and 43 Rust tests pass. All four automatable
+Current state: 441 TypeScript tests and 43 Rust tests pass. All four automatable
 packaged-app checks were re-run against the newly installed build, not just the
 bundle in this checkout: `check:ui` 30/30, `check:app` 10 passed and 1 skipped
 (no file tab in the session to restore), `check:e2e` 20/20 and `check:security`
@@ -248,11 +248,16 @@ without agreeing to change the product.
 
 ---
 
-## 4a. Linux: Ubuntu and Red Hat feasibility (deferred)
+## 4a. Linux: Ubuntu and Red Hat packaging
 
 Requested as a future extension. This section records what was checked on
-2026-11-29, so the work does not start from guesses. **Nothing here is
-implemented.**
+2026-11-29, so the work does not start from guesses.
+
+**Status:** packaging is in progress. The `assetOrigin()` fix (§4a.2.1),
+the deb/rpm targets (§4a.2.2) and the release matrix (§4a.2.4) have landed.
+The Linux equivalents of the packaged CDP checks (§4a.2.5) have not, and no
+Linux package has been built and run yet — see §4a.7 for exactly what was and
+was not verified.
 
 The decision, taken after that investigation: **support the 2022-and-newer
 distributions only** — Ubuntu 22.04/24.04 and the EL9 family — and do not support
@@ -281,37 +286,49 @@ Checked by reading the tree, not assumed:
 
 ### 4a.2 What must change
 
-1. **`assetOrigin()` is wrong for Linux, and so is the CSP.** `platform/tauri.ts`
-   returns `http://asset.localhost` when the user agent mentions *Windows or
-   Linux*, and `tauri.conf.json` only allows `asset:` and
-   `http://asset.localhost` in `img-src`/`connect-src`. Tauri's own source
-   (`tauri-2.12.7/src/webview/mod.rs:2697`) uses `http://asset.localhost` on
-   **Windows and Android only**, and `asset://localhost` everywhere else. As
-   written, every relative image in a local document would be blocked on Linux.
-   Fix: return `asset://localhost` for Linux, and add `asset://localhost` to the
-   CSP alongside the existing entry. This is a small, testable change and should
-   land with a unit test for the mapping rather than a user-agent string check —
-   a compile-time or capability-derived origin would be sturdier than reading
-   `navigator.userAgent`.
-2. **Bundle targets and icons.** `bundle.targets` is `["nsis", "msi"]`, and
-   `bundle.icon` lists only `.png`/`.ico`. Linux needs `["deb", "rpm"]` for the
-   two packaged targets decided in §4a.3 — **not `appimage`**, which is excluded
-   in §4a.4 — and must keep the PNGs; `npm run icon` already generates them from
-   `design/icon-master.svg`, so no new artwork is required. Flatpak is delivered
-   by its own manifest, not through Tauri's bundle targets.
+1. **`assetOrigin()` is wrong for Linux.** *Done — see below.* `platform/tauri.ts`
+   returned `http://asset.localhost` when the user agent mentioned *Windows or
+   Linux*. Tauri's own source (`tauri-2.12.7/src/protocol/mod.rs:32`,
+   `webview/mod.rs:2692`) uses `http://asset.localhost` on **Windows and Android
+   only**, and `asset://localhost` everywhere else. As written, every relative
+   image in a local document would have been blocked on Linux.
+
+   The CSP did **not** need changing, contrary to what this section first said:
+   both `csp` and `devCsp` already list `asset:` in `img-src` and `connect-src`,
+   and a CSP scheme-source matches `asset://localhost`. The origin in the URL was
+   the whole bug.
+
+   The fix asks `convertFileSrc` for the origin at runtime and strips the
+   probed path back off, so the origin cannot disagree with the URLs the app
+   builds. It is covered by `tests/unit/platform-asset-origin.test.ts`, which
+   asserts the mapping against each platform's real URL shape rather than a
+   user-agent string, and fails against the previous implementation.
+2. **Bundle targets and icons.** *Done.* `bundle.targets` is `["nsis", "msi"]`
+   in the shared config; Linux gets `["deb", "rpm"]` from
+   `src-tauri/tauri.linux.conf.json`, which Tauri merges on Linux only. Keeping
+   the two lists apart is what lets the Windows build stay untouched: the CLI
+   only offers `msi`/`nsis` there, so a single shared list would have had to
+   name targets the Windows build cannot produce. `bundle.icon` already lists the
+   PNGs the Linux packages need, and `npm run icon` generates them from
+   `design/icon-master.svg`, so no new artwork was required. AppImage is
+   excluded (§4a.4). Flatpak is delivered by its own manifest, not through
+   Tauri's bundle targets.
 3. **File association.** `bundle.fileAssociations` is platform-neutral and Tauri
    emits a `.desktop` entry and MIME registration from it for deb/rpm. `.md` is
    commonly `text/markdown`; some desktops expect `text/x-markdown`, so the
-   declaration may need widening. Verify with `xdg-mime query default
-   text/markdown` rather than assuming.
-4. **Release workflow.** `.github/workflows/release.yml` is a single
-   `windows-latest` job, and `scripts/menu-check.ps1` is PowerShell. Linux needs
-   a second matrix job on `ubuntu-22.04` (not `ubuntu-latest`, which tracks a
-   newer glibc and would raise the minimum). `check:ui` needs Chromium on the
-   runner, not Edge.
-5. **Manual checks that only exist for Windows.** `check:app`, `check:e2e` and
-   `check:security` drive `mdeditor.exe` over CDP; they need an equivalent on
-   Linux, and the print path (`window.print()`) has no Linux verification at all.
+   declaration may need widening. **Still unverified**: check with `xdg-mime
+   query default text/markdown` on an installed package rather than assuming.
+4. **Release workflow.** *Done.* `.github/workflows/release.yml` now has the
+   Windows job plus a two-entry `linux-package` matrix (`.deb` on
+   `ubuntu:22.04`, `.rpm` on `rockylinux:9`), with a separate `publish` job
+   that depends on both so the four artifacts land on one release without
+   racing. The host is pinned to `ubuntu-22.04` rather than `-latest` so the
+   runner image cannot silently raise the glibc floor. `check:ui` still runs on
+   Windows in CI and still needs Edge there; a Linux runner would need Chromium.
+5. **Manual checks that only exist for Windows.** *Not done, and next.*
+   `check:app`, `check:e2e` and `check:security` drive `mdeditor.exe` over CDP
+   and have no Linux equivalent; `scripts/menu-check.ps1` is PowerShell. The
+   print path (`window.print()`) has no Linux verification at all.
 
 ### 4a.3 Support matrix (decided)
 
@@ -377,6 +394,38 @@ Needed before planning dates, and it needs a real install rather than reasoning:
 Effort estimate: **2–3 days** for the `.deb` + `.rpm` matrix including the
 `assetOrigin()` fix (§4a.2 item 1) and CI wiring; **a further 2–3 days** for
 Flatpak done properly.
+
+### 4a.7 What was actually verified (2026-11-29)
+
+Recorded because the distinction matters: the JavaScript changes are covered by
+tests that were run, and the packaging is not.
+
+**Run and seen passing** on the Windows development machine:
+
+- `npm test` — 441 tests, twice in a row. The `assetOrigin` mapping test fails
+  against the previous implementation and passes against the new one, which was
+  checked by temporarily restoring the old body.
+- `npm run typecheck`, `npm run lint`, `npm run build`.
+- The release workflow YAML parses, and the publish job's note-and-checksum
+  shell step was executed against fake artifacts named as the real ones are
+  (`Markdown Editor_1.1.4_x64-setup.exe`, `…_x64_en-US.msi`,
+  `mdeditor_1.1.4_amd64.deb`, `mdeditor-1.1.4-1.x86_64.rpm`) and produced
+  correct output.
+
+**Not verified — no Linux machine or container was available:**
+
+- **No `.deb` or `.rpm` has been built.** The container job has never run. The
+  dependency lists (`libwebkit2gtk-4.1-dev`, `webkit2gtk4.1-devel`, `rpm-build`)
+  are written from Tauri's documented prerequisites and the target distros'
+  package names, not from a successful install.
+- **The `assetOrigin()` fix has not been seen working in WebKitGTK.** The unit
+  test proves the origin string matches what `convertFileSrc` returns, and
+  Tauri's Rust source proves which form that is per platform; it does not prove
+  WebKitGTK serves and renders the image. Confirm with a real package and a
+  document containing a relative image.
+- **The `.desktop` entry, MIME registration and file association** are emitted
+  by Tauri from `bundle.fileAssociations` but have not been inspected.
+- Nothing has been installed, launched or printed on Linux.
 
 ---
 

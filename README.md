@@ -3,7 +3,9 @@
 [![CI](https://github.com/mchandru13/mdeditor/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/mchandru13/mdeditor/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A local-first Markdown viewer and editor for Windows, built with Tauri 2, Rust, React and TypeScript. It opens Markdown files in tabs, renders GitHub-flavoured Markdown with syntax highlighting, KaTeX math and Mermaid diagrams, and offers three workspace modes: **Read**, **Edit** and **Split**.
+A local-first Markdown viewer and editor, built with Tauri 2, Rust, React and TypeScript. It opens Markdown files in tabs, renders GitHub-flavoured Markdown with syntax highlighting, KaTeX math and Mermaid diagrams, and offers three workspace modes: **Read**, **Edit** and **Split**.
+
+Windows is the fully supported, fully automated platform. Linux packages (`.deb`, `.rpm`) are built for Ubuntu 22.04/24.04 and the EL9 family; see [Build and package](#build-and-package).
 
 The frontend is framework-independent of Tauri: every native capability goes through a single platform interface (`src/platform/`), which the tests replace with an in-memory implementation. The same interface lets `npm run dev` run in a plain browser with no native features, which is useful for UI work and for the performance audit.
 
@@ -21,6 +23,8 @@ Every published build is a GitHub Release:
 Earlier versions are on the [releases page](https://github.com/mchandru13/mdeditor/releases).
 
 The `.msi` on each release is for enterprise deployment (Group Policy, Intune); use the `.exe` otherwise. Installed builds go to `%LOCALAPPDATA%\Markdown Editor` and need about 13 MB. The installer is unsigned, so SmartScreen asks for confirmation; see [Install requirements](#install-requirements) below.
+
+> Linux packages (`.deb`, `.rpm`) are built by the release workflow from the next release onwards. They are not attached to v1.1.4 or earlier, all of which are Windows-only.
 
 ## Requirements
 
@@ -74,6 +78,17 @@ Windows bundles are generated for **NSIS** (`.exe`) and **WiX** (`.msi`). Sizes 
 | `src-tauri/target/release/bundle/nsis/Markdown Editor_1.0.0_x64-setup.exe` | 10.1 MiB |
 | `src-tauri/target/release/bundle/msi/Markdown Editor_1.0.0_x64_en-US.msi` | 10.7 MiB |
 
+Linux bundles are `.deb` and `.rpm`, declared in `src-tauri/tauri.linux.conf.json` so the shared config keeps building the Windows targets. They are **not** built on the development machine: each needs its own glibc baseline, so each is built in a container.
+
+| Package | Built on | Installs on |
+|---|---|---|
+| `.deb` | `ubuntu:22.04` | Ubuntu 22.04 and 24.04, Debian 12 |
+| `.rpm` | `rockylinux:9` | RHEL 9, Rocky 9, AlmaLinux 9, Oracle Linux 9 |
+
+The two baselines are not interchangeable: Ubuntu 22.04 ships glibc **2.35** and EL9 ships **2.34**, so a binary built on Ubuntu is too new for EL9. AppImage is deliberately not offered (it bundles neither glibc nor WebKitGTK, so it fails confusingly on an older host); Flatpak is the intended escape hatch for older distributions and is not built yet. See `ROADMAP.md` §4a for the support decision.
+
+To build a package locally, use the matching container — for example `docker run --rm -v "$PWD:/w" -w /w ubuntu:22.04` with the prerequisites listed in `ROADMAP.md` §4a.2.
+
 Icons live in `src-tauri/icons/`. They are generated from `design/icon-master.svg`, which is the source of truth:
 
 ```bash
@@ -88,10 +103,12 @@ Two GitHub Actions workflows live in `.github/workflows/`:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 437 tests, production build, and `check:ui` in Edge — plus `cargo test` in a second job |
-| `Release` | a `v*` tag, or manual dispatch | builds the NSIS and MSI installers; on a tag, publishes them as a GitHub Release with checksums |
+| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 441 tests, production build, and `check:ui` in Edge — plus `cargo test` in a second job |
+| `Release` | a `v*` tag, or manual dispatch | builds the NSIS/MSI installers on Windows and the `.deb`/`.rpm` packages in Linux containers, then a single job publishes all four with checksums |
 
-A manual `Release` run builds the installers and keeps them as workflow artifacts without publishing, which is the way to test packaging changes.
+The Linux builds run as a two-entry matrix, `.deb` on `ubuntu:22.04` and `.rpm` on `rockylinux:9`, because the glibc floor is set by the build machine. Both are pinned containers rather than `ubuntu-latest`: a newer runner image would silently raise the minimum supported distribution. `src-tauri/tauri.linux.conf.json` supplies the Linux targets, so the shared config still builds NSIS and MSI unchanged.
+
+A manual `Release` run builds all the installers and keeps them as workflow artifacts without publishing, which is the way to test packaging changes.
 
 Publishing a version:
 
@@ -103,7 +120,7 @@ git tag -a v1.1.0 -m "Markdown Editor 1.1.0"
 git push origin master --follow-tags
 ```
 
-The workflow refuses to publish when the tag and the three version fields disagree, so an installer whose file name says one version can never be attached to a release whose tag says another.
+The workflow refuses to publish when the tag and the three version fields disagree, so an installer whose file name says one version can never be attached to a release whose tag says another. Each build job performs that check, and the publishing job waits for all of them.
 
 ## npm scripts
 
@@ -386,7 +403,7 @@ Lighthouse cannot interact with the application, so this measures the **empty wo
 ## Testing
 
 ```bash
-npm test        # 437 tests (Vitest + React Testing Library, jsdom)
+npm test        # 441 tests (Vitest + React Testing Library, jsdom)
 npm run test:rust  # 43 tests (cargo test)
 ```
 
