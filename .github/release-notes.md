@@ -3,13 +3,17 @@
 A local-first Markdown viewer and editor. This build was produced by
 GitHub Actions from the `v{version}` tag.
 
+> GitHub replaces spaces in uploaded asset names with dots, so the file you
+> download is `Markdown.Editor_…` even where these notes write
+> `Markdown Editor_…`.
+
 ## Download
 
 | File | Use |
 |---|---|
 | `Markdown Editor_{version}_x64-setup.exe` | **Install this on Windows.** Per-user, no admin prompt. |
 | `Markdown Editor_{version}_x64_en-US.msi` | Windows, for managed deployment (Group Policy, Intune). |
-| `markdown-editor_{version}_amd64.deb` | Ubuntu 22.04 and 24.04, and Debian 12. |
+| `Markdown Editor_{version}_amd64.deb` | Ubuntu 22.04 and 24.04, and Debian 12. |
 
 ## What it does
 
