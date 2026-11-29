@@ -72,9 +72,10 @@ Key files: `src/lib/page.ts` (geometry, pure), `src/components/Toolbar/PageContr
 `src/components/Viewer/Viewer.tsx` (measures pane via ResizeObserver, writes the
 sheet inline), `src/lib/exportHtml.ts` (`pageContentChars`), `src/styles/{tokens,viewer,print,app}.css`.
 
-## Linux packaging (works on Ubuntu; RPM and install unverified)
+## Linux packaging (works on Ubuntu; no RPM)
 
-Decision unchanged: **Ubuntu 22.04/24.04 + EL9, nothing older.** Full detail in
+Decision as written was **Ubuntu 22.04/24.04 + EL9**; EL9 turned out to be
+impossible for a packaged build (see below and §4a.3). Full detail in
 `ROADMAP.md` §4a. What is done (`295df0b`, `c8708f1`, `8b1efb1`, `b3e49cb`,
 `34dd39b`, `5bf9dbb`):
 
@@ -85,10 +86,10 @@ Decision unchanged: **Ubuntu 22.04/24.04 + EL9, nothing older.** Full detail in
   **The CSP needed no change**, contrary to the original brief: `asset:` was
   already in `img-src`/`connect-src` and a scheme-source matches
   `asset://localhost`. Do not "fix" that again.
-- **`.deb`/`.rpm` packaging wired.** Targets live in
+- **`.deb` packaging wired.** Targets live in
   `src-tauri/tauri.linux.conf.json`, not the shared config, because the Windows
-  CLI only offers `msi`/`nsis`. Release builds `.deb` on `ubuntu:22.04` and
-  `.rpm` on `rockylinux:9`, then publishes from a separate job.
+  CLI only offers `msi`/`nsis`. Release builds the `.deb` on `ubuntu:22.04` and
+  publishes from a separate job. The `.rpm` target was removed — see below.
 - **`npm run check:linux`** is the Linux behavioural check, over WebDriver
   (`tauri-driver` + `WebKitWebDriver`), because CDP is Chromium-only and Linux
   runs WebKitGTK. It runs in **CI**, deliberately not in the release workflow.
@@ -100,15 +101,19 @@ Decision unchanged: **Ubuntu 22.04/24.04 + EL9, nothing older.** Full detail in
 at `asset://localhost/…` and WebKitGTK decoded it. So the `assetOrigin()` fix is
 confirmed in the environment it was written for.
 
-**What has not.** No `.rpm` has ever been built — the `rockylinux:9` entry in the
-release workflow is unexercised. No package has been installed with
-`apt`/`dnf`, so `.desktop`, MIME and file association are unverified. Nothing has
-been printed on Linux. §4a.7 is the full list; keep it true.
+**What has not.** There is **no `.rpm` and no way to build one on EL9**: RHEL 9
+packages WebKitGTK 4.0 (`webkit2gtk3`), and Tauri 2 needs the 4.1 ABI —
+`webkit2gtk-sys` probes `webkit2gtk-4.1` via pkg-config and cannot link 4.0.
+`dnf provides '*/libwebkit2gtk-4.1.so*'` finds nothing with AppStream, CRB and
+EPEL enabled. The RPM matrix entry was removed rather than left failing; §4a.3
+has the evidence. **So the "Ubuntu + EL9" decision no longer holds for EL9** and
+needs a product decision (drop EL9, or reach it by Flatpak). No package has been
+installed with `apt`, so `.desktop`, MIME and file association are also still
+unverified.
 
-**Next, in order:** run the release workflow once manually to exercise the `.rpm`
-(`gh workflow run release.yml` builds without publishing); then install the
-`.deb` on a real machine and check the file association with `xdg-mime query
-default text/markdown`. Only then is Flatpak worth starting (§4a.4).
+**Next, in order:** decide the EL9 question; install the `.deb` on a real machine
+and check the file association with `xdg-mime query default text/markdown`; then,
+if the RHEL family still matters, Flatpak is the route (§4a.4).
 
 ## Hard-won context worth not rediscovering
 

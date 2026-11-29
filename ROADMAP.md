@@ -337,24 +337,47 @@ Checked by reading the tree, not assumed:
    `scripts/menu-check.ps1` is still PowerShell-only, and the print path
    (`window.print()`) still has no Linux verification.
 
-### 4a.3 Support matrix (decided)
+### 4a.3 Support matrix (revised 2026-11-29 after the RPM would not build)
 
-Supported: **Ubuntu 22.04 and 24.04 LTS**, and **RHEL 9 / Rocky 9 / AlmaLinux 9 /
-Oracle Linux 9**. Nothing older. That is a support window of roughly 2022–2032.
+**Ubuntu 22.04 and 24.04 LTS are supported and work.** The EL9 half of the
+original decision **does not**, and the reason is not fixable by packaging.
 
-| Artifact | Built on | Runs on | Why that baseline |
+The original decision — taken from documentation — listed `.rpm` on
+`rockylinux:9` for RHEL 9 / Rocky 9 / AlmaLinux 9 / Oracle Linux 9. Building it
+showed that EL9 has no WebKitGTK 4.1:
+
+- `dnf provides '*/libwebkit2gtk-4.1.so*'` with AppStream, CRB and EPEL 9
+  enabled: **No matches found**.
+- The newest WebKitGTK package EL9 offers is `webkit2gtk3` **2.54.3** — despite
+  the modern version number, `webkit2gtk3` is the **4.0 ABI** package
+  (`libwebkit2gtk-4.0.so.37`). There is no `webkit2gtk4.1` in EL9, and no module
+  that provides it (`dnf module list` has no webkit entry).
+- The crate pins the ABI, so this is not a linker-name coincidence:
+  `webkit2gtk-sys 2.0.2` (which `wry 0.57.3` depends on at `=2.0.2`) declares
+  `name = "webkit2gtk-4.1"` and probes it through `pkg-config`. A 4.0-only host
+  cannot satisfy it.
+
+§4a.5 originally claimed EL8 was the one that needed EPEL for 4.1 and that EL9
+had it. That was reversed. What is true: **EPEL 8 carries `webkit2gtk4.1`, and
+EPEL 9 does not** — because EL9 has 4.0 in AppStream and EPEL does not duplicate
+what it considers present.
+
+| Artifact | Built on | Runs on | Status |
 |---|---|---|---|
-| `.deb` | `ubuntu:22.04` container | Ubuntu 22.04 and 24.04; Mint 21/22, Pop!\_OS 22.04/24.04, Debian 12 | 22.04 is the oldest supported target, so it sets the glibc floor (2.35) |
-| `.rpm` | `rockylinux:9` container | RHEL 9, Rocky 9, AlmaLinux 9, Oracle Linux 9 | EL9's glibc is **2.34**, so a 22.04-built binary would refuse to start — the RPM must be built on EL9 |
-| Flatpak (later) | freedesktop/GNOME runtime | any distro with a recent kernel and `flatpak` | The runtime carries WebKitGTK and a pinned glibc, so it does not depend on the host's libraries at all |
+| `.deb` | `ubuntu:22.04` container | Ubuntu 22.04 and 24.04; Mint 21/22, Pop!\_OS 22.04/24.04, Debian 12 | **built and checked in CI** (11.00 MiB, `Depends: libwebkit2gtk-4.1-0, libgtk-3-0`) |
+| `.rpm` (EL9) | `rockylinux:9` container | — | **not possible as decided**; see above |
+| Flatpak (escape hatch) | freedesktop/GNOME runtime | any distro with `flatpak`, including EL9 and RHEL 7 | not started; **now the only route to RHEL-family hosts** |
 
-Verified from package archives and the Tauri source, not assumed:
+Verified, not assumed: `libwebkit2gtk-4.1-dev` is packaged for jammy and noble
+(2.50.4 in jammy, per the package index and a successful build). Ubuntu 22.04
+glibc is **2.35**, EL9 is 2.34.
 
-- `libwebkit2gtk-4.1-dev` — required by Tauri 2 — is packaged for jammy and noble
-  (WebKitGTK 2.44–2.52 on amd64). Ubuntu 20.04 ships only `4.0`, which is why it
-  is out.
-- Ubuntu 22.04 glibc is **2.35**, EL9 is **2.34**. Ubuntu's is newer, so there is
-  no single Linux binary that is both a `.deb` and an RPM — see §4a.4.
+**The decision this leaves open** is whether to (a) drop EL9 and support Ubuntu
+only, (b) ship EL9 as a Flatpak, or (c) revisit RHEL-family support via EL8 +
+EPEL 8, which does carry 4.1 but would need a third build baseline on a platform
+in its final lifecycle years. Nothing has been decided; the honest position is
+that the "Ubuntu + EL9, two container builds" plan assumed an EL9 package that
+does not exist.
 
 ### 4a.4 What the two builds imply
 
@@ -386,8 +409,9 @@ Not supported, by decision rather than by accident:
 | Excluded | Reason |
 |---|---|
 | **RHEL 7** | glibc **2.17** (2012). Tauri 2 needs WebKitGTK 4.1, which is not packaged for RHEL 7; its WebKitGTK is the 4.0-era line, frozen with the platform in Extended Life Support. A modern Rust binary will not start against 2.17 either. Supporting it would mean an ancient toolchain, a backport of WebKitGTK 4.1, or a different webview — a product change, not packaging. The Flatpak covers anyone who genuinely needs it. |
-| **RHEL 8 / Rocky 8 / Alma 8** | glibc 2.28. Achievable (EPEL 8 carries `webkit2gtk4.1`) but it needs a *third* build baseline, and the platform is in its final lifecycle years. Cost outweighs reach. |
+| **RHEL 8 / Rocky 8 / Alma 8** | glibc 2.28. Achievable — EPEL 8 does carry `webkit2gtk4.1`, which **EL9 does not** (§4a.3) — but it needs a *third* build baseline, and the platform is in its final lifecycle years. Cost outweighs reach. Now slightly less absurd than it looked, since EL9 turned out not to work. |
 | **Ubuntu 20.04 and earlier** | Only `webkit2gtk-4.0`; Tauri 2 targets 4.1. Also out of standard support. |
+| **EL9 by package** | Not a decision but a finding: EL9 has no WebKitGTK 4.1, so no `.rpm` can be built against it (§4a.3). It was listed as supported; that was wrong. |
 
 If a customer requires one of these, the answer is the Flatpak, not a new build
 baseline.
@@ -447,25 +471,26 @@ some still has not.
 
 **Still not verified:**
 
-- **The `.rpm` has never been built.** Only the `.deb` path has run. The
-  `rockylinux:9` matrix entry in the release workflow is still unexercised, and
-  its dependency list (`webkit2gtk4.1-devel`, `rpm-build`, `dnf group install
-  "c-development"`) is still from documentation.
-- **No package has been installed with `apt`/`dnf`.** The check runs the build
-  output from `target/release`, not an installed package. The `.desktop` entry,
-  MIME registration, file association and any post-install script have never
-  been exercised — only the control metadata (read with `dpkg-deb -I`) has.
+- **No `.rpm` exists, and one cannot be built on EL9** — this is now a finding
+  rather than a gap. §4a.3 has the evidence: EL9 ships only WebKitGTK 4.0 and
+  Tauri 2 links `webkit2gtk-4.1`. The RPM job was removed from the release
+  workflow on 2026-11-29 rather than left failing.
+- **No package has been installed with `apt`.** The check runs the build output
+  from `target/release`, not an installed package. The `.desktop` entry, MIME
+  registration, file association and any post-install script have never been
+  exercised — only the control metadata (read with `dpkg-deb -I`) has.
 - **The print path** (`window.print()`) has no Linux verification.
 - **Linux underneath WebKitGTK in general.** The search highlight (CSS Custom
   Highlight with a `<mark>` fallback) and `overflow: clip` on `.workspace` are
   both WebKit-sensitive and neither has been checked. The smoke check covers the
   preview and the asset protocol, not those.
 
-**Two bugs in the check itself were found and fixed by running it** — a timing
-race that read the tab before `--file` was handled, and `Number(x) || -1`
-turning a real match at index 0 into a miss. Worth remembering that a check
-passing locally on Windows proved neither: the second only appeared on Linux,
-where the fixture was the only tab.
+**Three bugs in the check itself were found and fixed by running it** — a timing
+race that read the tab before `--file` was handled, `Number(x) || -1` turning a
+real match at index 0 into a miss, and a measurement taken mid-transition
+(`browser-check.mjs`, a different check). Worth remembering that passing on
+Windows proved none of them: the second only appeared on Linux, where the
+fixture was the only tab, and the third only on a loaded machine.
 
 ---
 

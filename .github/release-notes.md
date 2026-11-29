@@ -9,8 +9,7 @@ GitHub Actions from the `v{version}` tag.
 |---|---|
 | `Markdown Editor_{version}_x64-setup.exe` | **Install this on Windows.** Per-user, no admin prompt. |
 | `Markdown Editor_{version}_x64_en-US.msi` | Windows, for managed deployment (Group Policy, Intune). |
-| `mdeditor_{version}_amd64.deb` | Ubuntu 22.04 and 24.04, and Debian 12. |
-| `mdeditor-{version}-1.x86_64.rpm` | RHEL 9, Rocky 9, AlmaLinux 9 and Oracle Linux 9. |
+| `markdown-editor_{version}_amd64.deb` | Ubuntu 22.04 and 24.04, and Debian 12. |
 
 ## What it does
 
@@ -71,9 +70,9 @@ Still the reason to upgrade if you are on an older version:
 
 **Linux**
 
-- Ubuntu 22.04 or 24.04, or RHEL 9 / Rocky 9 / AlmaLinux 9 / Oracle Linux 9.
-- `libwebkit2gtk-4.1` (Ubuntu) or `webkit2gtk4.1` (EL9), plus GTK 3. Both are pulled in by the package's declared dependencies.
-- Anything older (Ubuntu 20.04, RHEL 7, EL8) is **not** supported by these packages: the `.deb` and the RPM have different glibc baselines (2.35 and 2.34) and neither works below its own. Flatpak is the planned answer for those; it is not published yet.
+- Ubuntu 22.04 or 24.04, or Debian 12.
+- `libwebkit2gtk-4.1` and GTK 3, both pulled in by the package's declared dependencies.
+- **No RPM yet.** RHEL 9 and its rebuilds ship only WebKitGTK 4.0, which this application cannot use, so there is no `.rpm`. RHEL-family users are not supported by a package in this release; the planned answer is a Flatpak, which is not published yet.
 
 ## Two things that look like problems but are not
 

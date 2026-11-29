@@ -89,86 +89,49 @@ jobs:
           - format: deb
             container: ubuntu:22.04
             glob: src-tauri/target/release/bundle/deb/*.deb
-          - format: rpm
-            container: rockylinux:9
-            glob: src-tauri/target/release/bundle/rpm/*.rpm
+          # The RPM entry was removed on 2026-11-29: EL9 has no WebKitGTK 4.1,
+          # which Tauri 2 requires, so it cannot be built there at all. See
+          # ROADMAP.md §4a.3 — this is a missing dependency on the target
+          # platform, not a job that needs fixing. EL9, if it is ever supported,
+          # has to come through Flatpak.
     steps:
-      # The images are minimal: no `git` for checkout, and no `curl`/CA bundle,
-      # which is what `dtolnay/rust-toolchain` bootstraps rustup with. Both have
-      # to be installed before the actions below or they fail on the download,
-      # not on anything in this repository.
-      #
-      # EL9 ships `curl-minimal`, which conflicts with the `curl` package
-      # ("problem with installed package curl-minimal"): asking for `curl` there
-      # fails the whole step. curl-minimal already provides /usr/bin/curl, so
-      # only the Debian image needs it by name.
+      # The image is minimal: no `git` for checkout, and no `curl`/CA bundle,
+      # which `dtolnay/rust-toolchain` bootstraps rustup with. Both have to be
+      # installed before the actions below or they fail on the download, not on
+      # anything in this repository.
       - name: Install the tools the next steps need
         run: |
-          if command -v apt-get >/dev/null 2>&1; then
-            apt-get update
-            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-              git ca-certificates curl
-          else
-            dnf install -y git ca-certificates
-          fi
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git ca-certificates curl
 
       - uses: actions/checkout@v7
 
-      # The container images ship no Node, and neither ships a new enough one,
-      # so Node comes from the action rather than the distro.
-      #
-      # On EL9 this action *replaces* PATH with only its own node directory.
-      # The runner resolves `sh` through PATH, so every later step then dies with
-      # `OCI runtime exec failed: exec: "sh": executable file not found`, and
-      # `/bin/sh` is still there — only unreachable. Measured on rockylinux:9:
-      # PATH became `/__t/node/24.22.3/x64/bin` and `ls: command not found`.
-      # The step below restores the distro PATH; it must use bash by absolute
-      # path, because `sh` is already unresolvable when it starts.
+      # The container ships no Node, and not a new enough one, so Node comes from
+      # the action rather than the distro.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
 
-      - name: Restore PATH after setup-node (EL9)
-        if: matrix.format == 'rpm'
-        shell: /usr/bin/bash -e {0}
-        run: echo "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" >> "$GITHUB_PATH"
-
-      # Tauri 2 needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev` /
-      # `webkit2gtk4.1-devel`); the 4.0 line is not enough. This follows Tauri's
-      # documented Linux prerequisites. `libssl`/`openssl-devel` are installed
-      # because those docs list them, even though this crate graph resolves
-      # reqwest with rustls and does not link OpenSSL; leaving it out trades a
-      # few MiB in the container for a failure mode nobody has run yet.
-      - name: Install build dependencies (deb)
-        if: matrix.format == 'deb'
+      # Tauri 2 needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-dev`); the 4.0 line is
+      # not enough. `libssl-dev` is installed because Tauri's documented
+      # prerequisites list it, even though this crate graph resolves reqwest with
+      # rustls and does not link OpenSSL; leaving it out trades a few MiB in the
+      # container for a failure mode nobody has run yet.
+      - name: Install build dependencies
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            build-essential pkg-config curl wget file libssl-dev \
+            build-essential pkg-config wget file libssl-dev \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
             librsvg2-dev libxdo-dev
-
-      - name: Install build dependencies (rpm)
-        if: matrix.format == 'rpm'
-        run: |
-          dnf install -y epel-release
-          # "Development Tools" is the EL9 group name. Tauri's documentation says
-          # `dnf group install "c-development"`, which is the Fedora name and
-          # fails here with "Module or Group 'c-development' is not available".
-          dnf group install -y "Development Tools"
-          # No `curl`: EL9's curl-minimal provides it and the full package
-          # conflicts with it ("problem with installed package curl-minimal").
-          dnf install -y \
-            pkgconf-pkg-config wget file rpm-build openssl-devel \
-            webkit2gtk4.1-devel gtk3-devel libappindicator-gtk3-devel \
-            librsvg2-devel libxdo-devel
 
       - name: Install dependencies
         run: npm ci
 
       # After the prerequisites above, not before: this action bootstraps rustup
-      # with curl, which the bare images do not ship.
+      # with curl, which the bare image does not ship.
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2

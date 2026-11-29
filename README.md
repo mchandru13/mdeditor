@@ -5,7 +5,7 @@
 
 A local-first Markdown viewer and editor, built with Tauri 2, Rust, React and TypeScript. It opens Markdown files in tabs, renders GitHub-flavoured Markdown with syntax highlighting, KaTeX math and Mermaid diagrams, and offers three workspace modes: **Read**, **Edit** and **Split**.
 
-Windows is the fully supported, fully automated platform. Linux packages (`.deb`, `.rpm`) are built for Ubuntu 22.04/24.04 and the EL9 family; see [Build and package](#build-and-package).
+Windows is the fully supported, fully automated platform. A Linux `.deb` is built for Ubuntu 22.04/24.04; see [Build and package](#build-and-package). There is no RPM — see below.
 
 The frontend is framework-independent of Tauri: every native capability goes through a single platform interface (`src/platform/`), which the tests replace with an in-memory implementation. The same interface lets `npm run dev` run in a plain browser with no native features, which is useful for UI work and for the performance audit.
 
@@ -24,7 +24,7 @@ Earlier versions are on the [releases page](https://github.com/mchandru13/mdedit
 
 The `.msi` on each release is for enterprise deployment (Group Policy, Intune); use the `.exe` otherwise. Installed builds go to `%LOCALAPPDATA%\Markdown Editor` and need about 13 MB. The installer is unsigned, so SmartScreen asks for confirmation; see [Install requirements](#install-requirements) below.
 
-> Linux packages (`.deb`, `.rpm`) are built by the release workflow from the next release onwards. They are not attached to v1.1.4 or earlier, all of which are Windows-only.
+> A Linux `.deb` is built by the release workflow from the next release onwards. It is not attached to v1.1.4 or earlier, all of which are Windows-only.
 
 ## Requirements
 
@@ -78,14 +78,13 @@ Windows bundles are generated for **NSIS** (`.exe`) and **WiX** (`.msi`). Sizes 
 | `src-tauri/target/release/bundle/nsis/Markdown Editor_1.0.0_x64-setup.exe` | 10.1 MiB |
 | `src-tauri/target/release/bundle/msi/Markdown Editor_1.0.0_x64_en-US.msi` | 10.7 MiB |
 
-Linux bundles are `.deb` and `.rpm`, declared in `src-tauri/tauri.linux.conf.json` so the shared config keeps building the Windows targets. They are **not** built on the development machine: each needs its own glibc baseline, so each is built in a container.
+Linux gets a `.deb`, declared in `src-tauri/tauri.linux.conf.json` so the shared config keeps building the Windows targets. It is **not** built on the development machine: the glibc floor comes from the build machine, so it is built in the oldest supported container.
 
 | Package | Built on | Installs on |
 |---|---|---|
 | `.deb` | `ubuntu:22.04` | Ubuntu 22.04 and 24.04, Debian 12 |
-| `.rpm` | `rockylinux:9` | RHEL 9, Rocky 9, AlmaLinux 9, Oracle Linux 9 |
 
-The two baselines are not interchangeable: Ubuntu 22.04 ships glibc **2.35** and EL9 ships **2.34**, so a binary built on Ubuntu is too new for EL9. AppImage is deliberately not offered (it bundles neither glibc nor WebKitGTK, so it fails confusingly on an older host); Flatpak is the intended escape hatch for older distributions and is not built yet. See `ROADMAP.md` §4a for the support decision.
+**There is no `.rpm`.** RHEL 9 and its rebuilds package WebKitGTK **4.0** (`webkit2gtk3`), while Tauri 2 requires the **4.1** ABI — `webkit2gtk-sys` probes for `webkit2gtk-4.1` through `pkg-config` and cannot link against 4.0. `dnf provides '*/libwebkit2gtk-4.1.so*'` returns nothing on EL9 with AppStream, CRB and EPEL enabled, so no RPM can be built there. That was discovered by attempting the build, not by reading documentation; `ROADMAP.md` §4a.3 records it. Flatpak is the intended route for the RHEL family and is not built yet. AppImage is deliberately not offered (it bundles neither glibc nor WebKitGTK, so it fails confusingly on an older host).
 
 To build a package locally, use the matching container — for example `docker run --rm -v "$PWD:/w" -w /w ubuntu:22.04` with the prerequisites listed in `ROADMAP.md` §4a.2.
 
@@ -104,9 +103,9 @@ Two GitHub Actions workflows live in `.github/workflows/`:
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 441 tests, production build, and `check:ui` in Edge — plus `cargo test` and a Linux job that builds the `.deb` and runs `check:linux` |
-| `Release` | a `v*` tag, or manual dispatch | builds the NSIS/MSI installers on Windows and the `.deb`/`.rpm` packages in Linux containers, then a single job publishes all four with checksums |
+| `Release` | a `v*` tag, or manual dispatch | builds the NSIS/MSI installers on Windows and the `.deb` in a Linux container, then a single job publishes all three with checksums |
 
-The Linux builds run as a two-entry matrix, `.deb` on `ubuntu:22.04` and `.rpm` on `rockylinux:9`, because the glibc floor is set by the build machine. Both are pinned containers rather than `ubuntu-latest`: a newer runner image would silently raise the minimum supported distribution. `src-tauri/tauri.linux.conf.json` supplies the Linux targets, so the shared config still builds NSIS and MSI unchanged.
+The Linux build runs in a pinned `ubuntu:22.04` container rather than on `ubuntu-latest`, because the glibc floor is set by the build machine and a newer runner image would silently raise the minimum supported distribution. `src-tauri/tauri.linux.conf.json` supplies the Linux targets, so the shared config still builds NSIS and MSI unchanged.
 
 `check:linux` runs in CI, not in the release workflow. It has no track record yet, and a check that has never passed should be able to block a pull request rather than a release.
 
