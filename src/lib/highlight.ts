@@ -7,7 +7,7 @@
  * leaves unknown languages as plain code instead of failing the whole document.
  */
 
-import { visit } from 'unist-util-visit';
+import { visit } from './treeWalk';
 import type { Element, ElementContent, Root } from 'hast';
 import { createLowlight } from 'lowlight';
 

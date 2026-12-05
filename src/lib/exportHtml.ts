@@ -7,7 +7,7 @@
  */
 
 import { toHtml } from 'hast-util-to-html';
-import { visit } from 'unist-util-visit';
+import { visit } from './treeWalk';
 import type { Element, Root } from 'hast';
 
 import {

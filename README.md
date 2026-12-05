@@ -109,7 +109,7 @@ Two GitHub Actions workflows live in `.github/workflows/`:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 486 tests, production build, and `check:ui` in Edge — plus `cargo test` and a Linux job that builds the `.deb` and runs `check:linux` |
+| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 495 tests, production build, and `check:ui` in Edge — plus `cargo test` and a Linux job that builds the `.deb` and runs `check:linux` |
 | `Release` | a `v*` tag, or manual dispatch | builds the NSIS/MSI installers on Windows and the `.deb` in a Linux container, then a single job publishes all three with checksums |
 
 The Linux build runs in a pinned `ubuntu:22.04` container rather than on `ubuntu-latest`, because the glibc floor is set by the build machine and a newer runner image would silently raise the minimum supported distribution. `src-tauri/tauri.linux.conf.json` supplies the Linux targets, so the shared config still builds NSIS and MSI unchanged.
@@ -350,7 +350,7 @@ src/
   hooks/         useDocumentRender, useScrollSpy, useShortcuts, useTheme, useDebounce
   lib/           markdownPipeline.ts, markdownWorker.ts, renderClient.ts,
                  exportHtml.ts, search.ts, comments.ts, slug.ts, assetResolver.ts,
-                 encoding.ts, page.ts, zoom.ts
+                 encoding.ts, page.ts, zoom.ts, treeWalk.ts
   platform/      index.ts (interface), tauri.ts, fake.ts, choose.ts
   styles/        tokens.css, app.css, viewer.css, editor.css, print.css
 src-tauri/src/   lib.rs (commands, window lifecycle), paths.rs, remote.rs, settings.rs
@@ -386,6 +386,8 @@ The adversarial corpus in `tests/unit/security.test.ts` covers script tags, even
 
 `npm run bench` builds deterministic 200 KB and 5 MB fixtures (headings, tables, task lists, code fences, math, Mermaid, blockquotes) and measures the pipeline stages that run off the main thread. **Browser paint and React commit are not measured by this script.**
 
+This is a narrower measurement than the specification's target, and the two should not be compared directly. Spec §14.1 defines the 200 KB target as **end to end** — from the drag-drop or file-open event to the first painted frame, reporting parse, sanitize, React commit and total. The table below is pipeline-only, and three costs sit outside it: the structured clone at the worker boundary, `toJsxRuntime` converting HAST to React elements, and React's own commit plus paint. Measured on a loaded machine, the clone alone was 141–467 ms and the HAST→element pass 76–232 ms for a 200 KB document, so the user-visible figure is materially larger than the number in this table.
+
 Measured on: 11th Gen Intel Core i5-11320H, 8 cores, 16 GB RAM, Windows, Node 24.13.0, three runs per fixture, median reported.
 
 | Fixture | Parse | Transform (highlight) | Sanitize | Post-process | Total | Retained heap |
@@ -401,7 +403,7 @@ These fixtures are deliberately dense: roughly 340 code fences, 340 Mermaid bloc
 
 ### What the numbers mean
 
-- **The 300 ms target for 200 KB is still not met** — the pipeline takes ~549 ms median (best 511 ms; repeated runs span 527–619). Three changes already landed: post-processing (resource rewriting, heading ids, statistics) runs as one traversal instead of four, only 22 grammars are registered for highlighting instead of lowlight's common bundle, and the editor is lazy-loaded so initial JS dropped from 1,136 kB (376 kB gzip) to 639 kB (203 kB gzip). **Parsing alone is ~328 ms, which is micromark's throughput on this machine** — so the target is not reachable by tuning; closing the gap needs incremental parsing across edits or a different parser.
+- **The 300 ms target for 200 KB is still not met** — the pipeline takes ~549 ms median (best 511 ms; repeated runs span 527–619). Four changes have landed: post-processing (resource rewriting, heading ids, statistics) runs as one traversal instead of four, only 22 grammars are registered for highlighting instead of lowlight's common bundle, the editor is lazy-loaded so initial JS dropped from 1,136 kB (376 kB gzip) to 639 kB (203 kB gzip), and the app now uses its own tree walker instead of `unist-util-visit`. **The last one corrects an earlier misdiagnosis.** The stage figures in the table above counted `remark-gfm`'s AST transforms as "parse", so "parsing alone is micromark's throughput, therefore the target is not reachable by tuning" was attributing ~25% of the pipeline — `unist-util-visit-parents` renaming a closure per visited node — to the parser. `src/lib/treeWalk.ts` replaces it with a local walker; on this (loaded) machine that took 200 KB from ~1,300 ms to ~800 ms and 5 MB from 9.0 s to 6.7 s, with byte-identical output. The table has **not** been re-measured on an idle machine and is left as the pre-change record; whether the target is now reachable needs the spec §14.1 end-to-end figure (open → first painted frame, React commit included), which is not this pipeline measurement.
 - **Memory is bounded, not leaking.** The 5 MB fixture retains **~240 MB** of heap for a 5 MB document — chunking keeps the peak finite (319 chunks, ~16 KB each) and the AST is released between renders. An earlier figure of ~1.1 GB was a **measurement artefact**: the benchmark sampled `heapUsed` after three full runs without collecting garbage, so it reported two discarded pipelines plus the live one. `npm run bench` now forces GC before both samples and reports what a live render actually holds. The AST itself is ~141 MB for the 5 MB fixture; the rest is the rendered output the caller keeps.
 - **Micromark is superlinear in block containers.** A 256 KB file of blockquotes takes ~8.7 s unchunked versus ~0.9 s in 32 KB chunks (0.4 s at 64 KB). The pipeline therefore parses documents above 64 KB in 16 KB chunks at blank-line boundaries. Lists and blockquotes are never split (asserted in `tests/unit/chunking.test.ts`), and reference/footnote definitions are copied into every chunk so links still resolve across boundaries. Chunking cut the 5 MB case from 229 s to 24 s.
 - **Large documents are gated, not silently slow.** Above 2 MB the preview is paused with a "Render preview" button; above 1 MB highlighting, math and diagrams are replaced by plain placeholders; above 20 MB the file is refused.
@@ -507,7 +509,7 @@ The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:u
 
 The boot check is what confirms the CSP, the bundled scripts, the platform layer and the Rust command round-trip actually work in WebView2; the exported artifact is confirmed separately by `tests/unit/export-fixture.test.ts`. The rest of the native surface (the picker, drag-and-drop, printing) is covered by the manual checklist above.
 
-**Current totals on `master` (2026-11-29):** 486 Vitest tests, 43 Rust tests,
+**Current totals on `master` (2026-12-06):** 495 Vitest tests, 43 Rust tests,
 `check:ui` 39/39, `check:e2e` 20/20, `check:security` 13/13, `check:app` 11/11,
 `check:linux` 12/12 against the installed `.deb`.
 

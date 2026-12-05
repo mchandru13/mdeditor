@@ -27,7 +27,7 @@ import remarkMath from 'remark-math';
 import remarkRehype from 'remark-rehype';
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import { rehypeTrimmedHighlight } from './highlight';
-import { visit } from 'unist-util-visit';
+import { visit } from './treeWalk';
 import { toString } from 'mdast-util-to-string';
 import type { Element, Nodes as HastNodes, Root as HastRoot, Text } from 'hast';
 import type { Root as MdastRoot, Html, Nodes } from 'mdast';
