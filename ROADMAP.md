@@ -5,7 +5,7 @@ application builds, runs and passes its automated checks. Items are grouped by
 whether they are defects, deliberate limits, or enhancements that were considered
 and consciously deferred.
 
-Current state (2026-11-29, on `master` after 1.1.6): **486 TypeScript tests and 43
+Current state (2026-12-06, on `master` after 1.1.7): **495 TypeScript tests and 43
 Rust tests** pass. The packaged checks were run against a freshly built binary, not
 just the bundle in this checkout: `check:ui` 39/39, `check:app` 11/11 (no file tab
 in the session to restore), `check:e2e` 20/20, `check:security` 13/13 and, on
@@ -14,6 +14,10 @@ Linux, `check:linux` 12/12 against an installed `.deb` — the security check re
 expanding a submenu and the process had to be killed; it last passed 5/5 on 1.1.1.
 File associations for `.md` and `.markdown` are registered by the installer and
 verified by double-click and second-instance forwarding.
+
+The 495 is current; the 12 packaged-check figures above it are the last recorded
+runs, made on 2026-11-29 against 1.1.5/1.1.6 and not re-run since. Only `check:ui`
+has been re-run against this tree (39/39, 2026-12-06).
 
 **Counts in older sections of this file are historical.** Where a figure below
 disagrees with the line above, the line above is current.

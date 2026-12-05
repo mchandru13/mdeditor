@@ -487,7 +487,7 @@ Everything below was executed on the reference machine (11th Gen Intel Core i5-1
 
 The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:ui` 24/24. The table below is 1.1.3, which fixes the defects listed in ROADMAP: 434 Vitest tests, 43 Rust tests, and all four packaged checks re-run against an installed build.
 
-> That table is a historical snapshot and its counts are 1.1.3's. The `check:ui` row has been updated to 39/39 because assertions were added to it since; the Vitest count is deliberately left at the figure that build actually ran. Current totals are 486 Vitest and 43 Rust — see the note under the table.
+> That table is a historical snapshot and its counts are 1.1.3's. The `check:ui` row has been updated to 39/39 because assertions were added to it since; the Vitest count is deliberately left at the figure that build actually ran. Current totals are 495 Vitest and 43 Rust — see the note under the table.
 
 | Check | Command | Result |
 |---|---|---|
