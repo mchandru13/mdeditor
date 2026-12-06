@@ -5,15 +5,14 @@ application builds, runs and passes its automated checks. Items are grouped by
 whether they are defects, deliberate limits, or enhancements that were considered
 and consciously deferred.
 
-Current state (2026-12-06, on `master` after 1.1.8): **532 TypeScript tests and
+Current state (2026-12-06, on `master` after 1.1.9): **541 TypeScript tests and
 44 Rust tests** pass. Every packaged check was re-run against a freshly built binary
-from this tree, not just the bundle in the checkout: `check:ui` 46/46 in Edge,
+from this tree, not just the bundle in the checkout: `check:ui` 49/49 in Edge,
 `check:app` 11/11 (a restored file tab **was** present this time, so that assertion
-ran rather than being skipped), `check:e2e` 19/20 with one skipped, `check:security`
-13/13 and `check:menu` 1 passed with 3 skipped. On Linux, `check:linux` 12/12
-against an installed `.deb`
-in CI. `settings.json` was restored to its prior bytes afterwards and verified by
-hash. File associations for `.md` and `.markdown` are registered by the installer and
+ran rather than being skipped), `check:e2e` 20/20, `check:security` 13/13 and
+`check:menu` 5 passed with 1 skipped. On Linux, `check:linux` 12/12 against an
+installed `.deb` in CI. `settings.json` was restored to its prior bytes afterwards
+and verified by hash. File associations for `.md` and `.markdown` are registered by the installer and
 verified by double-click and second-instance forwarding.
 
 `check:app`'s first run in this session failed its remote-document assertion on a
@@ -294,7 +293,7 @@ checks for full coverage.
 | Export "Save as" dialog | **Verified 2026-11-29.** The artifact is covered by `tests/unit/export-fixture.test.ts` (self-contained `default-src 'none'`, embedded image, math, diagrams, every page marker). Scripted against the real dialog: clicking **Export HTML** opens a `#32770` titled **Save As**, its combo reports **one filter, `HTML`** (so the export path offers HTML rather than the Markdown filter), and the file-name field is pre-filled **`native-dialogs`** from the document title. By hand: saving writes the file at the chosen path. |
 | Drag-and-drop from Explorer | Covered at the platform-interface level (fake platform) but not from a real Explorer drag. |
 | Signed installer | Not done: requires a code-signing certificate and `bundle.windows.signCommand`. Until then Windows shows an unknown-publisher warning. |
-| Silent NSIS install follows a stale registry path | **Diagnosed and fixed 2026-12-06.** `setup.exe /S` with no `/D=` installed to `%LOCALAPPDATA%\Temp\nsis-extract\payload`. The cause is Tauri's NSIS template, not this app: `installer.nsi` sets the `currentUser` default, then calls `RestorePreviousInstallLocation`, which overwrites `$INSTDIR` from the registry unless `/D=` was given. **Verified by experiment**: setting that key to `…\Temp\fake-prev` made the installer create and register it. An earlier note here claimed this "reproduces from a clean machine", which was wrong — the cleanup had missed the key because it lives under the manufacturer name, not `Software\Microsoft`. **Fixed** in `src-tauri/nsis/hooks.nsh`: `NSIS_HOOK_PREINSTALL` redirects an `$INSTDIR` under `$TEMP` to `$LOCALAPPDATA\${PRODUCTNAME}` and re-issues `SetOutPath`. Verified against the rebuilt installer with the remembered path deliberately set to `%TEMP%\nsis-extract\payload`: it installed to `%LOCALAPPDATA%\Markdown Editor`, left the temp path empty and rewrote the registry value. `tests/unit/installer-hook.test.ts` pins the contract. **The published 1.1.8 does not contain the fix** — it ships in the next release. |
+| Silent NSIS install follows a stale registry path | **Diagnosed and fixed 2026-12-06.** `setup.exe /S` with no `/D=` installed to `%LOCALAPPDATA%\Temp\nsis-extract\payload`. The cause is Tauri's NSIS template, not this app: `installer.nsi` sets the `currentUser` default, then calls `RestorePreviousInstallLocation`, which overwrites `$INSTDIR` from the registry unless `/D=` was given. **Verified by experiment**: setting that key to `…\Temp\fake-prev` made the installer create and register it. An earlier note here claimed this "reproduces from a clean machine", which was wrong — the cleanup had missed the key because it lives under the manufacturer name, not `Software\Microsoft`. **Fixed** in `src-tauri/nsis/hooks.nsh`: `NSIS_HOOK_PREINSTALL` redirects an `$INSTDIR` under `$TEMP` to `$LOCALAPPDATA\${PRODUCTNAME}` and re-issues `SetOutPath`. Verified against the rebuilt installer with the remembered path deliberately set to `%TEMP%\nsis-extract\payload`: it installed to `%LOCALAPPDATA%\Markdown Editor`, left the temp path empty and rewrote the registry value. `tests/unit/installer-hook.test.ts` pins the contract. **Ships in 1.1.9.** |
 | Native menu item invocation | `check:menu` reads the menu bar, the File submenu (labels), the Edit submenu (`Add Comment…` accelerator), but this session cannot deliver input to the window, so item *behaviour* is covered by `tests/integration/app.test.tsx` rather than end to end. |
 | Auto-update | Not implemented. Would need a release host and signing. |
 | Close menu enablement | The native File → Close items are enabled and disabled by `set_close_menu_enabled`, driven from the tab count. Acceptance of that command is verified by hand over CDP (returns `null`, no ACL refusal), but **no packaged check invokes it**, and the items' actual greyed state is not asserted anywhere. Covered behaviourally: `tests/integration/app.test.tsx` asserts the frontend sends the right booleans. |

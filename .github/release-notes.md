@@ -35,6 +35,22 @@ GitHub Actions from the `v{version}` tag.
 
 ## What changed in {version}
 
+- **The outline follows the current section.** The sidebar shows the document's
+  headings and highlights the one you are reading, but it holds about twenty of
+  them — so on any longer document the highlight scrolled below the fold and was
+  lost, which is precisely when you want it. The list now scrolls itself to keep
+  the highlight visible, and only when it would otherwise be out of view. It moves
+  the sidebar and never the page.
+- **Silent installs no longer land in `%TEMP%`.** Installing with `/S` and no
+  `/D=` uses the location remembered from the previous install. If that value
+  pointed somewhere under `%TEMP%` — as it did here — the app was installed into a
+  folder Windows may delete at any time. The installer now redirects that case to
+  `%LOCALAPPDATA%\Markdown Editor` and corrects the saved value. Pass `/D=<path>`
+  to choose your own location; a remembered path outside `%TEMP%` is still
+  honoured.
+
+Also in this line, from 1.1.8:
+
 - **Close tabs in bulk.** **File → Close Other Tabs** closes everything except the
   tab you are reading, and **File → Close All Tabs** closes every tab. Both are also
   on the tab strip's right-click menu, where they act on the tab you right-clicked

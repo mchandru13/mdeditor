@@ -15,6 +15,7 @@ Every published build is a GitHub Release:
 
 | Release | Installer | Notes |
 |---|---|---|
+| v1.1.9 | `Markdown Editor_1.1.9_x64-setup.exe`, `markdown-editor_1.1.9_amd64.deb` | The outline scrolls to keep the current section visible; a silent install that inherited a `%TEMP%` location is redirected to the documented folder |
 | v1.1.8 | `Markdown Editor_1.1.8_x64-setup.exe`, `markdown-editor_1.1.8_amd64.deb` | Close Other Tabs / Close All Tabs in the File menu and on the tab strip's right-click menu; the status bar reports line, column and selection in Edit and Split Mode |
 | v1.1.7 | `Markdown Editor_1.1.7_x64-setup.exe`, `markdown-editor_1.1.7_amd64.deb` | The toolbar no longer hides Sync scroll and the theme selector in a narrow window; Help lists the tab-strip keys and the previously missing `Ctrl+N` |
 | v1.1.6 | `Markdown Editor_1.1.6_x64-setup.exe`, `markdown-editor_1.1.6_amd64.deb` | Reorder tabs with `Alt+Shift+←/→`; the order is remembered across restarts |
@@ -28,7 +29,7 @@ Earlier versions are on the [releases page](https://github.com/mchandru13/mdedit
 
 The `.msi` on each release is for enterprise deployment (Group Policy, Intune); use the `.exe` otherwise. Installed builds go to `%LOCALAPPDATA%\Markdown Editor` and need about 13 MB. The installer is unsigned, so SmartScreen asks for confirmation; see [Install requirements](#install-requirements) below.
 
-> **Installing silently:** `setup.exe /S` with no `/D=` installs wherever the *previous* install went, because Tauri's NSIS template reads `$INSTDIR` back from `HKCU\Software\Chandrasekaran Mohandoss\Markdown Editor`, and that value outranks the `%LOCALAPPDATA%\Markdown Editor` default. As of the commit after 1.1.8 the installer corrects one specific bad case: if the remembered path is under `%TEMP%`, it installs to `%LOCALAPPDATA%\Markdown Editor` instead and rewrites the registry value, because Windows may delete a temp directory at any time. Pass `/D=<path>` to choose a different location. **Builds up to and including the published 1.1.8 do not have that correction** — it reaches users in the next release.
+> **Installing silently:** `setup.exe /S` with no `/D=` installs wherever the *previous* install went, because Tauri's NSIS template reads `$INSTDIR` back from `HKCU\Software\Chandrasekaran Mohandoss\Markdown Editor`, and that value outranks the `%LOCALAPPDATA%\Markdown Editor` default. **From 1.1.9** the installer corrects one specific bad case: if the remembered path is under `%TEMP%`, it installs to `%LOCALAPPDATA%\Markdown Editor` instead and rewrites the registry value, because Windows may delete a temp directory at any time. Pass `/D=<path>` to choose a different location. A remembered path *outside* `%TEMP%` is still honoured, which is the template's intended upgrade behaviour.
 
 > From v1.1.5 onwards each release also carries a Linux `.deb`. v1.1.4 and earlier are Windows-only.
 
