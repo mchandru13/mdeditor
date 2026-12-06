@@ -571,17 +571,21 @@ await page.waitForSelector('.statusbar-path', { timeout: 8000 });
 
 // Put the caret at the *widest* readout the store will accept: a long line with
 // a long selection. A `Ln 1, Col 1` sample would let this check pass while the
-// real worth case overflowed, which is the failure it exists to catch.
+// real worst case overflowed, which is the failure it exists to catch.
+//
+// The selection is made with Ctrl+A rather than a DOM Range: CodeMirror keeps
+// its own selection state, and a Range over its content nodes does not reach it,
+// so the readout stayed "Ln 4, Col 1". That passed locally and failed on CI,
+// which is exactly why the precondition below asserts the selection exists
+// before the width measurements draw a conclusion from it.
 await page.locator('.cm-content').click();
-await page.evaluate(() => {
-  const view = document.querySelector('.cm-content');
-  const range = document.createRange();
-  range.selectNodeContents(view);
-  const selection = window.getSelection();
-  selection.removeAllRanges();
-  selection.addRange(range);
-});
+await page.keyboard.press('Control+a');
 await page.waitForSelector('.statusbar-caret', { timeout: 8000 });
+await page.waitForFunction(
+  () => document.querySelector('.statusbar-caret')?.textContent?.includes('selected') ?? false,
+  undefined,
+  { timeout: 8000 },
+);
 
 await page.setViewportSize({ width: 1024, height: 700 });
 const bar = await page.evaluate(() => {
@@ -660,21 +664,28 @@ await page.waitForFunction(
 );
 
 await page.evaluate(() => {
-  const link = document.querySelectorAll('.toc-link')[38];
-  // Jump the page to the last section, which is what scroll-spy reacts to.
-  link?.click();
+  // Index 0 is the H1, so [38] is the 39th heading; it is far enough down that
+  // the outline has to scroll to reach it.
+  document.querySelectorAll('.toc-link')[38]?.click();
 });
+
+// Wait for the sidebar to have scrolled and the active link to be visible in it.
+// Do NOT wait for a specific heading to become active: scroll-spy marks the
+// topmost heading in view, which after a jump is above the one clicked, so an
+// equality wait would hang on a working feature.
 await page.waitForFunction(
   () => {
-    const active = document.querySelector('.toc-link.active');
-    if (!active) return false;
     const sidebar = document.querySelector('.sidebar');
+    const active = document.querySelector('.toc-link.active');
+    if (!sidebar || !active) return false;
     const box = active.getBoundingClientRect();
     const view = sidebar.getBoundingClientRect();
-    return box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
+    return (
+      sidebar.scrollTop > 0 && box.top >= view.top - 1 && box.bottom <= view.bottom + 1
+    );
   },
   undefined,
-  { timeout: 8000 },
+  { timeout: 10000 },
 );
 
 const followed = await page.evaluate(() => {
@@ -688,8 +699,15 @@ const followed = await page.evaluate(() => {
     sidebarScrollTop: sidebar.scrollTop,
     activeVisible: box.top >= view.top - 1 && box.bottom <= view.bottom + 1,
     workspaceScrollTop: workspace.scrollTop,
+    // The precondition: this only proves anything if the list really overflowed.
+    sidebarOverflows: sidebar.scrollHeight > sidebar.clientHeight,
   };
 });
+check(
+  'the outline is long enough to overflow its sidebar',
+  followed.sidebarOverflows,
+  JSON.stringify(followed),
+);
 check(
   'the outline scrolls to keep the active heading visible',
   followed.activeVisible && followed.sidebarScrollTop > 0,
