@@ -80,4 +80,54 @@ describe('TabContextMenu', () => {
     // menu must not be inside it.
     expect(scope.contains(menu)).toBe(false);
   });
+
+  it('swallows the keys the tab strip would act on while it is open', () => {
+    // Rendering outside the tablist is not enough: the right-click leaves focus
+    // inside it, so a keydown still bubbles through the tablist handler and
+    // switches the active tab underneath an open menu.
+    const container = document.createElement('div');
+    container.setAttribute('role', 'tablist');
+    const onTablistKey = vi.fn();
+    container.addEventListener('keydown', onTablistKey);
+    document.body.appendChild(container);
+
+    const tab = document.createElement('button');
+    tab.setAttribute('data-doc-id', 'doc-0');
+    container.appendChild(tab);
+
+    render(
+      <TabContextMenu
+        scopeRef={{ current: container }}
+        onClose={vi.fn()}
+        onCloseOthers={vi.fn()}
+        onCloseAll={vi.fn()}
+      />,
+    );
+
+    fireEvent.contextMenu(tab, { clientX: 10, clientY: 10 });
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+
+    fireEvent.keyDown(tab, { key: 'ArrowRight' });
+
+    expect(onTablistKey).not.toHaveBeenCalled();
+  });
+
+  it('leaves the keys alone once it is closed', () => {
+    const container = document.createElement('div');
+    const onKey = vi.fn();
+    container.addEventListener('keydown', onKey);
+    document.body.appendChild(container);
+
+    render(
+      <TabContextMenu
+        scopeRef={{ current: container }}
+        onClose={vi.fn()}
+        onCloseOthers={vi.fn()}
+        onCloseAll={vi.fn()}
+      />,
+    );
+
+    fireEvent.keyDown(container, { key: 'ArrowRight' });
+    expect(onKey).toHaveBeenCalled();
+  });
 });

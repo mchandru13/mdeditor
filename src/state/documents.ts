@@ -133,7 +133,9 @@ export function documentsReducer(state: DocumentsState, action: DocumentsAction)
 
       const at = indices[0]!;
       const docs = state.docs.filter((doc) => !removed.has(doc.id));
-      if (state.activeId !== null && !removed.has(state.activeId)) return { ...state, docs };
+      // Mirrors `close`, which preserves a null activeId rather than choosing
+      // one. The state is unreachable today, but the two cases must agree.
+      if (state.activeId === null || !removed.has(state.activeId)) return { ...state, docs };
 
       const nextActive = docs[at] ?? docs[at - 1] ?? null;
       return { docs, activeId: nextActive?.id ?? null };

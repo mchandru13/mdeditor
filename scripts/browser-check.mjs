@@ -554,29 +554,81 @@ await page.waitForSelector('.statusbar-caret', { state: 'detached', timeout: 800
 check('the caret readout is absent in Read Mode', true);
 
 // Width: the readout must not starve the document path, the only item that can
-// shrink. A 20 MB document's worst case cannot be produced here, so the cap is
-// pinned by tests/unit/caret.test.ts; this proves a real one tolerates the bar.
+// shrink. This has to run against a *file-backed* document, because a pasted one
+// has no `.statusbar-path` at all and the assertion would pass vacuously — the
+// bug it exists to catch (1.1.2) is precisely the path being pushed off the bar.
 await page.keyboard.press('Control+2');
 await page.waitForSelector('.cm-content', { timeout: 8000 });
+
+// Give the fake platform a real document with a long path, then drag it in.
+const LONG_PATH = `C:\\Users\\example\\projects\\a-rather-long-folder-name\\${'nested\\'.repeat(6)}document-with-a-long-name.md`;
+await page.evaluate((path) => {
+  const platform = window.__fakePlatform;
+  platform.files.set(path, '# Long path\n\nbody\n');
+  platform.dragDrop([path]);
+}, LONG_PATH);
+await page.waitForSelector('.statusbar-path', { timeout: 8000 });
+
+// Put the caret at the *widest* readout the store will accept: a long line with
+// a long selection. A `Ln 1, Col 1` sample would let this check pass while the
+// real worth case overflowed, which is the failure it exists to catch.
 await page.locator('.cm-content').click();
+await page.evaluate(() => {
+  const view = document.querySelector('.cm-content');
+  const range = document.createRange();
+  range.selectNodeContents(view);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+});
+await page.waitForSelector('.statusbar-caret', { timeout: 8000 });
+
 await page.setViewportSize({ width: 1024, height: 700 });
 const bar = await page.evaluate(() => {
   const statusbar = document.querySelector('.statusbar');
   const path = document.querySelector('.statusbar-path');
+  const caret = document.querySelector('.statusbar-caret');
+  const zoom = document.querySelector('.zoom-group');
   return {
     scrollWidth: statusbar.scrollWidth,
     clientWidth: statusbar.clientWidth,
     pathWidth: path ? Math.round(path.getBoundingClientRect().width) : null,
+    caretWidth: caret ? Math.round(caret.getBoundingClientRect().width) : null,
+    caretText: caret ? caret.textContent : null,
+    zoomRight: zoom ? Math.round(zoom.getBoundingClientRect().right) : null,
+    viewport: window.innerWidth,
   };
 });
 check(
+  'the width check actually exercised a document path',
+  bar.pathWidth !== null,
+  JSON.stringify(bar),
+);
+check(
+  'the width check used a readout with a selection in it',
+  typeof bar.caretText === 'string' && bar.caretText.includes('selected'),
+  JSON.stringify(bar),
+);
+// The bar is `overflow: hidden`, so an over-wide row does not scroll: it shrinks
+// the only shrinkable item, the path, and then pushes the zoom controls out.
+// Measured with no cap and the true-maximum readout, the path reaches 0 and the
+// controls sit at x=1035 of a 1024 viewport — the 1.1.2 defect exactly.
+//
+// This check proves a real file-backed document survives a real selection
+// readout. It cannot prove the cap holds at the true maximum: producing a
+// >32-character readout needs line/column/selection counts that only a ~10 MB
+// document reaches, which this harness does not load. That case is pinned by
+// `tests/unit/caret.test.ts` ("caps a very large readout"), which asserts the
+// formatted length against CARET_TEXT_LIMIT for exactly those values. Do not
+// read this check as covering it.
+check(
   'the status bar fits with the caret readout present',
-  bar.scrollWidth <= bar.clientWidth,
+  bar.scrollWidth <= bar.clientWidth && (bar.zoomRight ?? 0) <= bar.viewport,
   JSON.stringify(bar),
 );
 check(
   'the readout does not collapse the document path',
-  bar.pathWidth === null || bar.pathWidth > 0,
+  bar.pathWidth !== null && bar.pathWidth > 0,
   JSON.stringify(bar),
 );
 

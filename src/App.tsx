@@ -487,11 +487,15 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
   // The native items cannot read the tab count themselves, and a menu that
   // offers an action which cannot run is worse than one item too few. Keyed on
   // the count, not on the documents, so opening a document does not call it.
+  //
+  // `set_enabled` runs synchronously on Tauri's main thread, so two calls cannot
+  // resolve out of order; the only failure is the channel being gone during
+  // teardown, which leaves a stale enabled flag that the next tab change
+  // corrects. Logged rather than thrown: this is chrome, not an action.
   useEffect(() => {
     void platform
       .setCloseMenuEnabled(documents.docs.length > 0, documents.docs.length > 1)
       .catch((error: unknown) => {
-        // A failed refresh leaves a stale enabled state, not a broken action.
         console.warn('Could not update the close menu', error);
       });
   }, [documents.docs.length, platform]);

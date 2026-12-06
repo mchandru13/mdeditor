@@ -200,6 +200,19 @@ describe('closing tabs in bulk', () => {
 
     expect(many).toEqual(single);
   });
+
+  it('matches the single close when no tab is active', () => {
+    const { state, docs } = fourDocs();
+    // `close` keeps a null activeId; `closeMany` must not invent one. No action
+    // produces this state today, but the two must agree if one ever does.
+    const inactive = { ...state, activeId: null };
+
+    const single = documentsReducer(inactive, { type: 'close', id: docs[1]!.id });
+    const many = documentsReducer(inactive, { type: 'closeMany', ids: [docs[1]!.id] });
+
+    expect(many).toEqual(single);
+    expect(many.activeId).toBeNull();
+  });
 });
 
 /**

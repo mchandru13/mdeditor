@@ -53,6 +53,25 @@ export function fileTitle(path: string): string {
 }
 
 /**
+ * The text of the "discard unsaved changes?" prompt.
+ *
+ * A batch has to say *which* documents are at stake: a bare count leaves the
+ * user deciding whether to lose work with no idea whose. Past three names the
+ * list is summarised, because the dialog does not wrap gracefully and the count
+ * is the part that matters by then.
+ */
+export function discardMessage(names: string[]): string {
+  if (names.length === 1) {
+    return `Discard unsaved changes in "${fileTitle(names[0] ?? '')}"?`;
+  }
+
+  const shown = names.slice(0, 3).map((name) => `"${fileTitle(name)}"`);
+  const rest = names.length - shown.length;
+  const list = rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.join(', ');
+  return `Discard unsaved changes in ${list}?`;
+}
+
+/**
  * The folder containing `path`, in the separator style the path was written in.
  *
  * The two roots have to come out as real folders because the result is handed to

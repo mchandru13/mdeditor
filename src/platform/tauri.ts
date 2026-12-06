@@ -8,7 +8,7 @@ import { ask, open, save } from '@tauri-apps/plugin-dialog';
 import { readText, writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
-import { fileTitle, type Platform } from './index';
+import { discardMessage, type Platform } from './index';
 
 const MARKDOWN_FILTER = [{ name: 'Markdown', extensions: ['md', 'markdown'] }];
 
@@ -181,8 +181,7 @@ export function createTauriPlatform(): Platform {
     },
 
     async confirmDiscard(names) {
-      const label = names.length === 1 ? `"${fileTitle(names[0] ?? '')}"` : `${names.length} documents`;
-      return ask(`Discard unsaved changes in ${label}?`, {
+      return ask(discardMessage(names), {
         title: 'Unsaved changes',
         kind: 'warning',
       });

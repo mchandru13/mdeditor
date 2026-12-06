@@ -175,7 +175,8 @@ describe('tabs and dirty state', () => {
     expect(await screen.findByLabelText('Unsaved changes')).toBeInTheDocument();
   });
 
-  it('keeps source state independent per tab', async () => {    const { platform } = renderApp({
+  it('keeps source state independent per tab', async () => {
+    const { platform } = renderApp({
       files: { 'C:\\docs\\a.md': '# A\n', 'C:\\docs\\b.md': '# B\n' },
     });
 
