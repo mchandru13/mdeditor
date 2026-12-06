@@ -28,6 +28,8 @@ Earlier versions are on the [releases page](https://github.com/mchandru13/mdedit
 
 The `.msi` on each release is for enterprise deployment (Group Policy, Intune); use the `.exe` otherwise. Installed builds go to `%LOCALAPPDATA%\Markdown Editor` and need about 13 MB. The installer is unsigned, so SmartScreen asks for confirmation; see [Install requirements](#install-requirements) below.
 
+> **Known installer defect (found installing 1.1.8, not yet fixed).** A *silent* install run as `setup.exe /S` with no `/D=` installs into `%LOCALAPPDATA%\Temp\nsis-extract\payload` instead of the documented location, and registers that temp path as the uninstall location and Start-menu target. It reproduces from a clean machine, so the stale registry is not the cause. The interactive install and `setup.exe /S /D=<path>` both install correctly. Until this is fixed, do not script the bare `/S` form; see `ROADMAP.md`.
+
 > From v1.1.5 onwards each release also carries a Linux `.deb`. v1.1.4 and earlier are Windows-only.
 
 ## Requirements
