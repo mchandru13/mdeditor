@@ -34,6 +34,8 @@ export interface Platform {
   startupUrl(): Promise<string | null>;
   startupFile(): Promise<string | null>;
   closeWindow(): Promise<void>;
+  /** Keeps the native File > Close items enabled only when they can act. */
+  setCloseMenuEnabled(hasTabs: boolean, hasOtherTabs: boolean): Promise<void>;
   print(): void;
 }
 

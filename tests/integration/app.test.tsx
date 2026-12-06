@@ -175,8 +175,7 @@ describe('tabs and dirty state', () => {
     expect(await screen.findByLabelText('Unsaved changes')).toBeInTheDocument();
   });
 
-  it('keeps source state independent per tab', async () => {
-    const { platform } = renderApp({
+  it('keeps source state independent per tab', async () => {    const { platform } = renderApp({
       files: { 'C:\\docs\\a.md': '# A\n', 'C:\\docs\\b.md': '# B\n' },
     });
 
@@ -197,6 +196,77 @@ describe('tabs and dirty state', () => {
 
     fireEvent.click(tabs[0]!);
     expect(await screen.findByLabelText('Markdown source editor')).toHaveValue('# A edited\n');
+  });
+
+  /** Batch closing: one prompt for the whole set, and declining keeps everything. */
+  describe('closing tabs in bulk', () => {
+    async function openThree() {
+      const result = renderApp({
+        files: { 'C:\\docs\\a.md': 'A\n', 'C:\\docs\\b.md': 'B\n', 'C:\\docs\\c.md': 'C\n' },
+      });
+      await act(async () => {
+        result.platform.dragDrop(['C:\\docs\\a.md', 'C:\\docs\\b.md', 'C:\\docs\\c.md']);
+      });
+      await screen.findByRole('tab', { name: /c\.md/ });
+      return result;
+    }
+
+    it('closes every tab from the menu after one confirmation', async () => {
+      const { platform } = await openThree();
+
+      // Two dirty, one clean: a clean tab must not appear in the prompt.
+      fireEvent.change(screen.getByLabelText('Markdown source editor'), {
+        target: { value: 'changed C' },
+      });
+      fireEvent.click(screen.getByRole('tab', { name: /a\.md/ }));
+      fireEvent.change(await screen.findByLabelText('Markdown source editor'), {
+        target: { value: 'changed A' },
+      });
+
+      platform.emitMenu('file.closeAll');
+
+      await waitFor(() => expect(screen.queryAllByRole('tab')).toHaveLength(0));
+      expect(platform.confirmCalls).toHaveLength(1);
+      expect(platform.confirmCalls[0]).toEqual(expect.arrayContaining(['a.md', 'c.md']));
+      expect(platform.confirmCalls[0]).not.toContain('b.md');
+    });
+
+    it('keeps every tab open when the confirmation is declined', async () => {
+      const result = renderApp({
+        files: { 'C:\\docs\\a.md': 'A\n', 'C:\\docs\\b.md': 'B\n' },
+        confirmResult: false,
+      });
+      await act(async () => {
+        result.platform.dragDrop(['C:\\docs\\a.md', 'C:\\docs\\b.md']);
+      });
+      await screen.findByRole('tab', { name: /b\.md/ });
+      fireEvent.change(screen.getByLabelText('Markdown source editor'), {
+        target: { value: 'edited' },
+      });
+
+      result.platform.emitMenu('file.closeAll');
+
+      await waitFor(() => expect(result.platform.confirmCalls).toHaveLength(1));
+      expect(screen.getAllByRole('tab')).toHaveLength(2);
+    });
+
+    it('keeps the active tab when closing the others', async () => {
+      const { platform } = await openThree();
+
+      platform.emitMenu('file.closeOthers');
+
+      await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(1));
+      expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('c.md');
+    });
+
+    it('closes clean tabs without prompting', async () => {
+      const { platform } = await openThree();
+
+      platform.emitMenu('file.closeAll');
+
+      await waitFor(() => expect(screen.queryAllByRole('tab')).toHaveLength(0));
+      expect(platform.confirmCalls).toHaveLength(0);
+    });
   });
 
   it('asks before discarding unsaved changes', async () => {
@@ -1936,5 +2006,40 @@ describe('search match cap', () => {
     await waitFor(() => {
       expect(screen.getByText(/5000\+/)).toBeInTheDocument();
     });
+  });
+});
+
+/** The native close items must follow the tab count, or they offer dead actions. */
+describe('close menu enablement', () => {
+  it('tracks the tab count', async () => {
+    const { platform } = renderApp({
+      files: { 'C:\\docs\\a.md': 'A\n', 'C:\\docs\\b.md': 'B\n' },
+    });
+
+    await waitFor(() =>
+      expect(platform.closeMenuStates.at(-1)).toEqual({ hasTabs: false, hasOtherTabs: false }),
+    );
+
+    await act(async () => {
+      platform.dragDrop(['C:\\docs\\a.md']);
+    });
+    await screen.findByRole('tab', { name: /a\.md/ });
+    await waitFor(() =>
+      expect(platform.closeMenuStates.at(-1)).toEqual({ hasTabs: true, hasOtherTabs: false }),
+    );
+
+    await act(async () => {
+      platform.dragDrop(['C:\\docs\\b.md']);
+    });
+    await screen.findByRole('tab', { name: /b\.md/ });
+    await waitFor(() =>
+      expect(platform.closeMenuStates.at(-1)).toEqual({ hasTabs: true, hasOtherTabs: true }),
+    );
+
+    platform.emitMenu('file.closeAll');
+    await waitFor(() => expect(screen.queryAllByRole('tab')).toHaveLength(0));
+    await waitFor(() =>
+      expect(platform.closeMenuStates.at(-1)).toEqual({ hasTabs: false, hasOtherTabs: false }),
+    );
   });
 });

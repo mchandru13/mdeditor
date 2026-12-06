@@ -204,6 +204,10 @@ export function createTauriPlatform(): Platform {
       await invoke('close_window');
     },
 
+    async setCloseMenuEnabled(hasTabs, hasOtherTabs) {
+      await invoke('set_close_menu_enabled', { hasTabs, hasOtherTabs });
+    },
+
     print() {
       window.print();
     },
