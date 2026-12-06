@@ -113,7 +113,7 @@ Two GitHub Actions workflows live in `.github/workflows/`:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 541 tests, production build, and `check:ui` in Edge — plus `cargo test` and a Linux job that builds the `.deb` and runs `check:linux` |
+| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 545 tests, production build, and `check:ui` in Edge — plus `cargo test` and a Linux job that builds the `.deb` and runs `check:linux` |
 | `Release` | a `v*` tag, or manual dispatch | builds the NSIS/MSI installers on Windows and the `.deb` in a Linux container, then a single job publishes all three with checksums |
 
 The Linux build runs in a pinned `ubuntu:22.04` container rather than on `ubuntu-latest`, because the glibc floor is set by the build machine and a newer runner image would silently raise the minimum supported distribution. `src-tauri/tauri.linux.conf.json` supplies the Linux targets, so the shared config still builds NSIS and MSI unchanged.
@@ -497,7 +497,7 @@ Everything below was executed on the reference machine (11th Gen Intel Core i5-1
 
 The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:ui` 24/24. The table below is 1.1.3, which fixes the defects listed in ROADMAP: 434 Vitest tests, 43 Rust tests, and all four packaged checks re-run against an installed build.
 
-> That table is a historical snapshot and its counts are 1.1.3's. The `check:ui` row has been updated to 39/39 because assertions were added to it since; the Vitest count is deliberately left at the figure that build actually ran. Current totals are 541 Vitest and 44 Rust — see the note under the table.
+> That table is a historical snapshot and its counts are 1.1.3's. The `check:ui` row has been updated to 39/39 because assertions were added to it since; the Vitest count is deliberately left at the figure that build actually ran. Current totals are 545 Vitest and 44 Rust — see the note under the table.
 
 | Check | Command | Result |
 |---|---|---|
@@ -519,7 +519,7 @@ The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:u
 
 The boot check is what confirms the CSP, the bundled scripts, the platform layer and the Rust command round-trip actually work in WebView2; the exported artifact is confirmed separately by `tests/unit/export-fixture.test.ts`. The rest of the native surface (the picker, drag-and-drop, printing) is covered by the manual checklist above.
 
-**Current totals on `master` (2026-12-06):** 541 Vitest tests, 44 Rust tests,
+**Current totals on `master` (2026-12-06):** 545 Vitest tests, 44 Rust tests,
 `check:ui` 49/49, `check:e2e` 20/20, `check:security` 13/13, `check:app` 11/11,
 `check:linux` 12/12 against the installed `.deb`.
 
