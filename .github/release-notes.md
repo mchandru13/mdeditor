@@ -19,7 +19,10 @@ GitHub Actions from the `v{version}` tag.
 
 - **Read / Edit / Split** modes, with the split pane scrolling in step
 - **Tabs**, each remembering its own mode, cursor and scroll position, reorderable
-  from the keyboard with `Alt+Shift+←` / `Alt+Shift+→`
+  from the keyboard with `Alt+Shift+←` / `Alt+Shift+→`, and closable in bulk from
+  the File menu or a right-click on the strip
+- **Caret position** — line, column and selection length — in the status bar while
+  editing
 - **Comments that live in the file**: select text, press Ctrl+Shift+M, and the note
   is written as a Markdown blockquote next to what it refers to
 - **GitHub-flavoured Markdown**: tables, task lists, footnotes, strikethrough, autolinks
@@ -32,6 +35,21 @@ GitHub Actions from the `v{version}` tag.
 
 ## What changed in {version}
 
+- **Close tabs in bulk.** **File → Close Other Tabs** closes everything except the
+  tab you are reading, and **File → Close All Tabs** closes every tab. Both are also
+  on the tab strip's right-click menu, where they act on the tab you right-clicked
+  rather than the active one — so you can right-click a tab in the middle and keep
+  that one. A batch with unsaved changes asks once, naming the documents at stake,
+  and cancelling leaves every tab exactly as it was. Both menu items grey out when
+  they would do nothing.
+- **The status bar shows where the caret is.** In Edit and Split Mode it reports
+  `Ln 12, Col 48`, adding `· 124 selected` when text is selected. It is absent in
+  Read Mode, where there is no caret. Moving the caret only redraws the status bar,
+  so the document is not re-rendered on every arrow key — the difference is
+  noticeable on a large file.
+
+Also in this line, from 1.1.7:
+
 - **The toolbar no longer hides controls in a narrow window.** At the app's own
   minimum width the header needed more room than it had, so **Sync scroll** and the
   theme selector sat off-screen behind a horizontal scroll. It now wraps onto a
@@ -41,8 +59,6 @@ GitHub Actions from the `v{version}` tag.
   entirely, and `Ctrl+N` had been missing for several releases. Both are now shown,
   along with a note that the tab-strip keys apply only while the tab strip has
   focus.
-
-Windows and Linux builds are otherwise unchanged from 1.1.6.
 
 Also in this line, from 1.1.6:
 

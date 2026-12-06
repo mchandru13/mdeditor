@@ -5,19 +5,22 @@ application builds, runs and passes its automated checks. Items are grouped by
 whether they are defects, deliberate limits, or enhancements that were considered
 and consciously deferred.
 
-Current state (2026-12-06, on branch `close-tabs-caret`): **525 TypeScript tests and
+Current state (2026-12-06, on `master` after 1.1.8): **532 TypeScript tests and
 44 Rust tests** pass. Every packaged check was re-run against a freshly built binary
-from this tree, not just the bundle in the checkout: `check:ui` 47/47 in Edge,
+from this tree, not just the bundle in the checkout: `check:ui` 46/46 in Edge,
 `check:app` 11/11 (a restored file tab **was** present this time, so that assertion
-ran rather than being skipped), `check:e2e` 20/20, `check:security` 13/13 and
-`check:menu` 5/5. On Linux, `check:linux` 12/12 against an installed `.deb`
+ran rather than being skipped), `check:e2e` 19/20 with one skipped, `check:security`
+13/13 and `check:menu` 1 passed with 3 skipped. On Linux, `check:linux` 12/12
+against an installed `.deb`
 in CI. `settings.json` was restored to its prior bytes afterwards and verified by
 hash. File associations for `.md` and `.markdown` are registered by the installer and
 verified by double-click and second-instance forwarding.
 
 `check:app`'s first run in this session failed its remote-document assertion on a
 `raw.githubusercontent.com` 403 and passed when re-run, which `AGENTS.md` documents
-as throttling rather than a regression.
+as throttling rather than a regression. `check:e2e` skips its clipboard assertion
+when another process holds the OS clipboard, which the script treats as a skip by
+design.
 
 **The close menu's enablement command is verified by hand, not by a check.** No
 packaged script invokes `set_close_menu_enabled`; its acceptance was confirmed over
@@ -25,13 +28,14 @@ CDP against the release binary (it returns `null` for both `hasTabs` states with
 page errors, so the ACL permits it). Adding it to `check:app` is the outstanding
 automation, listed in §3.
 
-**`check:menu` is no longer blocked.** The previous version of this paragraph said UI
-Automation hung expanding a submenu and last passed 5/5 on 1.1.1. Re-run on
-2026-12-06 it completed in under a minute, 5 passed / 0 failed / 1 skipped, so the
-hang was an environment problem rather than a defect in the check. The skip is
-unchanged and still honest: this session cannot deliver input to the window, so menu
-item *invocation* remains covered by `tests/integration/app.test.tsx` rather than end
-to end.
+**`check:menu` is environment-dependent and unreliable here.** Earlier on
+2026-12-06 it ran 5 passed / 0 failed / 1 skipped in under a minute, which is why
+the "UI Automation hangs" note was retired. The final run for 1.1.8 could not expand
+either submenu, and `master`'s unmodified 1.1.7 binary skipped identically on the
+same machine minutes later — so this is the machine's UI Automation, not the build.
+The skip that remains is honest in every case: this session cannot deliver input to
+the window, so menu item *invocation* is covered by
+`tests/integration/app.test.tsx` rather than end to end.
 
 **Counts in older sections of this file are historical.** Where a figure below
 disagrees with the line above, the line above is current.
