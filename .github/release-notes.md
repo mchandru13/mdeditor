@@ -35,6 +35,15 @@ GitHub Actions from the `v{version}` tag.
 
 ## What changed in {version}
 
+- **Stepping through search results no longer breaks the search bar.** Pressing
+  Enter to move to the next match could throw partway through a document with
+  repeated text, leaving the bar stuck. The highlight is rebuilt on every step,
+  and clearing the previous one merged the text nodes the next step still referred
+  to, so it addressed text that no longer existed. Matches that no longer fit their
+  node are now skipped instead.
+
+Also in this line, from 1.1.9:
+
 - **The outline follows the current section.** The sidebar shows the document's
   headings and highlights the one you are reading, but it holds about twenty of
   them — so on any longer document the highlight scrolled below the fold and was

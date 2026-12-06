@@ -15,6 +15,7 @@ Every published build is a GitHub Release:
 
 | Release | Installer | Notes |
 |---|---|---|
+| v1.1.10 | `Markdown Editor_1.1.10_x64-setup.exe`, `markdown-editor_1.1.10_amd64.deb` | Stepping through search results no longer kills the search bar after the second match |
 | v1.1.9 | `Markdown Editor_1.1.9_x64-setup.exe`, `markdown-editor_1.1.9_amd64.deb` | The outline scrolls to keep the current section visible; a silent install that inherited a `%TEMP%` location is redirected to the documented folder |
 | v1.1.8 | `Markdown Editor_1.1.8_x64-setup.exe`, `markdown-editor_1.1.8_amd64.deb` | Close Other Tabs / Close All Tabs in the File menu and on the tab strip's right-click menu; the status bar reports line, column and selection in Edit and Split Mode |
 | v1.1.7 | `Markdown Editor_1.1.7_x64-setup.exe`, `markdown-editor_1.1.7_amd64.deb` | The toolbar no longer hides Sync scroll and the theme selector in a narrow window; Help lists the tab-strip keys and the previously missing `Ctrl+N` |

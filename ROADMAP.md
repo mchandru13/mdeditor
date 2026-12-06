@@ -5,7 +5,7 @@ application builds, runs and passes its automated checks. Items are grouped by
 whether they are defects, deliberate limits, or enhancements that were considered
 and consciously deferred.
 
-Current state (2026-12-06, on `master` after 1.1.9): **545 TypeScript tests and
+Current state (2026-12-06, on `master` after 1.1.10): **545 TypeScript tests and
 44 Rust tests** pass. Every packaged check was re-run against a freshly built binary
 from this tree, not just the bundle in the checkout: `check:ui` 49/49 in Edge,
 `check:app` 11/11 (a restored file tab **was** present this time, so that assertion
