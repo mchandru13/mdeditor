@@ -9,5 +9,12 @@ export function createPlatform(): Platform {
     typeof window !== 'undefined' &&
     typeof (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ === 'object';
 
-  return hasTauri ? createTauriPlatform() : createFakePlatform();
+  if (hasTauri) return createTauriPlatform();
+
+  const fake = createFakePlatform();
+  // The browser smoke check drives a real file-backed document to assert the
+  // status bar's path behaviour, which a pasted document cannot exercise. Only
+  // reached outside Tauri, so the packaged app never exposes this.
+  (window as { __fakePlatform?: unknown }).__fakePlatform = fake;
+  return fake;
 }

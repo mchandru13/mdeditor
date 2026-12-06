@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 
 import { StatusBar } from '../../src/components/Toolbar/StatusBar';
 import { createDocument } from '../../src/state/documents';
+import { setCaret } from '../../src/lib/caretStore';
 
 /**
  * The status bar used to derive its label from the dirty flag alone, so a file
@@ -49,5 +50,51 @@ describe('StatusBar status label', () => {
   it('says no document when there is none', () => {
     render(<StatusBar {...props} doc={null} />);
     expect(screen.getByText('No document')).toBeInTheDocument();
+  });
+});
+
+/**
+ * The readout lives in a store outside React state so that moving the caret
+ * re-renders the status bar and nothing else; these assert the bar reflects it.
+ */
+describe('StatusBar caret readout', () => {
+  const props = {
+    doc: createDocument({ title: 'a.md', source: 'x', savedSource: 'x' }),
+    stats: null,
+    mode: 'edit' as const,
+    rendering: false,
+    zoom: 1,
+    zoomEnabled: false,
+    page: { paper: 'a4' as const, margin: 'normal' as const },
+    onPageChange: () => undefined,
+    onZoomIn: () => undefined,
+    onZoomOut: () => undefined,
+    onZoomReset: () => undefined,
+  };
+
+  it('shows the caret position while editing', () => {
+    setCaret(null);
+    render(<StatusBar {...props} />);
+    act(() => setCaret({ line: 7, column: 3, selected: 0 }));
+
+    expect(screen.getByText('Ln 7, Col 3')).toBeInTheDocument();
+
+    act(() => setCaret(null));
+  });
+
+  it('shows the selection length', () => {
+    setCaret(null);
+    render(<StatusBar {...props} />);
+    act(() => setCaret({ line: 4, column: 9, selected: 55 }));
+
+    expect(screen.getByText('Ln 4, Col 9 · 55 selected')).toBeInTheDocument();
+
+    act(() => setCaret(null));
+  });
+
+  it('says nothing when the editor has not reported', () => {
+    setCaret(null);
+    render(<StatusBar {...props} />);
+    expect(screen.queryByText(/^Ln /)).toBeNull();
   });
 });

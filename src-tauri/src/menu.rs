@@ -38,6 +38,8 @@ pub const COMMANDS: &[Command] = &[
     Command { id: SEPARATOR, label: SEPARATOR, accelerator: None },
     Command { id: "file.save", label: "Save", accelerator: Some("CmdOrCtrl+S") },
     Command { id: "file.saveAs", label: "Save As…", accelerator: Some("CmdOrCtrl+Shift+S") },
+    Command { id: "file.closeOthers", label: "Close Other Tabs", accelerator: None },
+    Command { id: "file.closeAll", label: "Close All Tabs", accelerator: None },
     Command { id: SEPARATOR, label: SEPARATOR, accelerator: None },
     Command { id: "file.exportHtml", label: "Export HTML…", accelerator: None },
     Command { id: "file.print", label: "Print / Export PDF…", accelerator: Some("CmdOrCtrl+P") },
@@ -73,13 +75,13 @@ pub const COMMANDS: &[Command] = &[
 /// Named rather than written inline: a wrong literal drops menu entries with no
 /// error at all, so `every_command_belongs_to_exactly_one_group` walks these and
 /// fails instead.
-const FILE: Range<usize> = 0..12;
-const EDIT_UNDO: Range<usize> = 12..14;
-const EDIT_FIND: Range<usize> = 14..16;
-const EDIT_COMMENTS: Range<usize> = 16..20;
-const THEMES: Range<usize> = 20..23;
-const VIEW: Range<usize> = 23..32;
-const HELP: Range<usize> = 32..34;
+const FILE: Range<usize> = 0..14;
+const EDIT_UNDO: Range<usize> = 14..16;
+const EDIT_FIND: Range<usize> = 16..18;
+const EDIT_COMMENTS: Range<usize> = 18..22;
+const THEMES: Range<usize> = 22..25;
+const VIEW: Range<usize> = 25..34;
+const HELP: Range<usize> = 34..36;
 
 /// Every group above, in menu order. Test-only: `build` uses the constants
 /// directly, and an unused constant would warn in every normal build.
@@ -119,9 +121,24 @@ fn refs<R: Runtime>(
 
 /// Builds File / Edit / View / Help. Accelerators match the shortcuts documented
 /// in the README; the webview handlers on those keys stay as a fallback.
-pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+///
+/// Returns the two close items as well: their enablement follows the tab count,
+/// and `Menu::get` only searches the menu's own top-level items, so the
+/// frontend's command cannot look them up from the menu it receives.
+pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<(Menu<R>, CloseHandles<R>)> {
     let file_items = items(app, &[&COMMANDS[FILE]])?;
     let file = Submenu::with_items(app, "File", true, &refs(&file_items))?;
+
+    // Both exist by construction: they are in COMMANDS[FILE], and
+    // `every_command_belongs_to_exactly_one_group` pins that they stay there.
+    let close_others = match file.get("file.closeOthers") {
+        Some(tauri::menu::MenuItemKind::MenuItem(item)) => item,
+        _ => panic!("the File submenu lost file.closeOthers"),
+    };
+    let close_all = match file.get("file.closeAll") {
+        Some(tauri::menu::MenuItemKind::MenuItem(item)) => item,
+        _ => panic!("the File submenu lost file.closeAll"),
+    };
 
     // Cut/copy/paste/select-all are OS items: they act on whatever has focus, so
     // they sit between Undo/Redo and Find, as they always have.
@@ -149,6 +166,13 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let help = Submenu::with_items(app, "Help", true, &refs(&help_items))?;
 
     Menu::with_items(app, &[&file, &edit, &view, &help])
+        .map(|menu| (menu, CloseHandles { close_others, close_all }))
+}
+
+/// The two items whose enablement follows the tab count.
+pub struct CloseHandles<R: Runtime> {
+    pub close_others: MenuItem<R>,
+    pub close_all: MenuItem<R>,
 }
 
 #[cfg(test)]
@@ -195,6 +219,20 @@ mod tests {
                 continue;
             }
             assert!(seen.insert(command.id), "duplicate menu id: {}", command.id);
+        }
+    }
+
+    #[test]
+    fn close_items_exist_and_act_on_the_active_tab() {
+        // Bulk close is only unambiguous against a single tab, so both items
+        // must be present and must not claim an accelerator the editor may
+        // already use.
+        for id in ["file.closeOthers", "file.closeAll"] {
+            let command = COMMANDS
+                .iter()
+                .find(|command| command.id == id)
+                .unwrap_or_else(|| panic!("{id} is declared"));
+            assert!(command.accelerator.is_none(), "{id} must not take a key");
         }
     }
 

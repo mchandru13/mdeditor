@@ -48,6 +48,7 @@ export function isDirty(doc: DocState): boolean {
 export type DocumentsAction =
   | { type: 'open'; doc: DocState; activate?: boolean }
   | { type: 'close'; id: DocId }
+  | { type: 'closeMany'; ids: DocId[] }
   | { type: 'activate'; id: DocId }
   | { type: 'move'; id: DocId; to: number }
   | { type: 'edit'; id: DocId; source: string }
@@ -116,6 +117,27 @@ export function documentsReducer(state: DocumentsState, action: DocumentsAction)
       if (state.activeId !== action.id) return { ...state, docs };
 
       const nextActive = docs[index] ?? docs[index - 1] ?? null;
+      return { docs, activeId: nextActive?.id ?? null };
+    }
+
+    case 'closeMany': {
+      // Generalises `close`: the lowest removed index is where the remaining
+      // tabs close up, so the same successor-then-predecessor choice applies.
+      // A non-contiguous set has no single position; this is the only reading
+      // consistent with closing the tabs one at a time from the front.
+      const removed = new Set(action.ids);
+      const indices = state.docs
+        .map((doc, index) => (removed.has(doc.id) ? index : -1))
+        .filter((index) => index >= 0);
+      if (indices.length === 0) return state;
+
+      const at = indices[0]!;
+      const docs = state.docs.filter((doc) => !removed.has(doc.id));
+      // Mirrors `close`, which preserves a null activeId rather than choosing
+      // one. The state is unreachable today, but the two cases must agree.
+      if (state.activeId === null || !removed.has(state.activeId)) return { ...state, docs };
+
+      const nextActive = docs[at] ?? docs[at - 1] ?? null;
       return { docs, activeId: nextActive?.id ?? null };
     }
 

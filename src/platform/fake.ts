@@ -38,6 +38,10 @@ export interface FakePlatform extends Platform {
   closeRequests: number;
   /** Number of times the app asked the platform to print. */
   printRequests: number;
+  /** Title lists passed to `confirmDiscard`, one entry per prompt. */
+  confirmCalls: string[][];
+  /** Every `setCloseMenuEnabled` call, so enablement can be asserted. */
+  closeMenuStates: { hasTabs: boolean; hasOtherTabs: boolean }[];
   assetOriginValue: string | null;
 }
 
@@ -49,6 +53,8 @@ export function createFakePlatform(options: FakePlatformOptions = {}): FakePlatf
   const settingsWrites: string[] = [];
   const copied: string[] = [];
   const openedUrls: string[] = [];
+  const confirmCalls: string[][] = [];
+  const closeMenuStates: { hasTabs: boolean; hasOtherTabs: boolean }[] = [];
   const dragHandlers = new Set<(paths: string[]) => void>();
   const closeHandlers = new Set<() => void>();
   const menuHandlers = new Set<(commandId: string) => void>();
@@ -162,7 +168,8 @@ export function createFakePlatform(options: FakePlatformOptions = {}): FakePlatf
       return () => openFileHandlers.delete(handler);
     },
 
-    async confirmDiscard() {
+    async confirmDiscard(names) {
+      confirmCalls.push(names);
       return options.confirmResult ?? true;
     },
 
@@ -180,6 +187,10 @@ export function createFakePlatform(options: FakePlatformOptions = {}): FakePlatf
 
     async closeWindow() {
       platform.closeRequests += 1;
+    },
+
+    async setCloseMenuEnabled(hasTabs, hasOtherTabs) {
+      closeMenuStates.push({ hasTabs, hasOtherTabs });
     },
 
     print() {
@@ -209,6 +220,8 @@ export function createFakePlatform(options: FakePlatformOptions = {}): FakePlatf
 
     closeRequests: 0,
     printRequests: 0,
+    confirmCalls,
+    closeMenuStates,
   };
 
   return platform;

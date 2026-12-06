@@ -1,3 +1,5 @@
+import type { RefObject } from 'react';
+
 import type { DocId, DocState } from '../../lib/types';
 import { isDirty } from '../../state/documents';
 
@@ -11,10 +13,19 @@ interface DocumentTabsProps {
    * reducer; the component only filters out moves that would change nothing.
    */
   onMove: (id: DocId, to: number) => void;
+  /** Handed to the tab context menu, which watches this strip for right-clicks. */
+  containerRef?: RefObject<HTMLDivElement | null>;
 }
 
 /** ARIA tablist with roving tabindex and per-tab modified indicators. */
-export function DocumentTabs({ docs, activeId, onSelect, onClose, onMove }: DocumentTabsProps) {
+export function DocumentTabs({
+  docs,
+  activeId,
+  onSelect,
+  onClose,
+  onMove,
+  containerRef,
+}: DocumentTabsProps) {
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (docs.length === 0) return;
     const index = docs.findIndex((doc) => doc.id === activeId);
@@ -56,7 +67,7 @@ export function DocumentTabs({ docs, activeId, onSelect, onClose, onMove }: Docu
   };
 
   return (
-    <div className="tabbar" role="tablist" aria-label="Open documents" tabIndex={-1} onKeyDown={onKeyDown}>
+    <div className="tabbar" role="tablist" aria-label="Open documents" tabIndex={-1} onKeyDown={onKeyDown} ref={containerRef}>
       {docs.map((doc) => {
         const active = doc.id === activeId;
         const dirty = isDirty(doc);
@@ -66,6 +77,7 @@ export function DocumentTabs({ docs, activeId, onSelect, onClose, onMove }: Docu
             key={doc.id}
             id={`tab-${doc.id}`}
             role="tab"
+            data-doc-id={doc.id}
             aria-selected={active}
             aria-controls="workspace"
             tabIndex={active ? 0 : -1}

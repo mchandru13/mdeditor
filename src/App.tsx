@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import { DocumentTabs } from './components/DocumentTabs/DocumentTabs';
+import { TabContextMenu } from './components/DocumentTabs/TabContextMenu';
 import { UrlDialog } from './components/Dialogs/UrlDialog';
 import { CommentDialog } from './components/Dialogs/CommentDialog';
 import { InfoDialog, type InfoDialogKind } from './components/Dialogs/InfoDialog';
@@ -133,6 +134,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
   const viewerRef = useRef<ViewerHandle | null>(null);
   const viewerElementRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<EditorHandle | null>(null);
+  const tabStripRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<Renderer | null>(null);
   const highlighterRef = useRef<Highlighter | null>(null);
   const searchKeyRef = useRef('');
@@ -358,6 +360,35 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
     await platform.closeWindow();
   }, [platform]);
 
+  /** Closes every tab except `keepId`. One prompt for the whole batch, not one each. */
+  const closeOthers = useCallback(
+    async (keepId: DocId | null) => {
+      const state = stateRef.current;
+      const closing = state.docs.filter((doc) => doc.id !== keepId);
+      if (closing.length === 0) return;
+
+      const dirty = closing.filter(isDirty);
+      if (dirty.length > 0) {
+        const proceed = await platform.confirmDiscard(dirty.map((entry) => entry.title));
+        if (!proceed) return;
+      }
+      dispatch({ type: 'closeMany', ids: closing.map((doc) => doc.id) });
+    },
+    [platform],
+  );
+
+  const closeAll = useCallback(async () => {
+    const state = stateRef.current;
+    if (state.docs.length === 0) return;
+
+    const dirty = state.docs.filter(isDirty);
+    if (dirty.length > 0) {
+      const proceed = await platform.confirmDiscard(dirty.map((entry) => entry.title));
+      if (!proceed) return;
+    }
+    dispatch({ type: 'closeMany', ids: state.docs.map((doc) => doc.id) });
+  }, [platform]);
+
   /* ------------------------------------------------------------- persistence */
   useEffect(() => {
     let cancelled = false;
@@ -452,6 +483,22 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
 
     return () => clearTimeout(timer);
   }, [documents, theme, mode, tocVisible, spellCheck, syncScroll, zoom, splitRatio, page, hydrated, platform]);
+
+  // The native items cannot read the tab count themselves, and a menu that
+  // offers an action which cannot run is worse than one item too few. Keyed on
+  // the count, not on the documents, so opening a document does not call it.
+  //
+  // `set_enabled` runs synchronously on Tauri's main thread, so two calls cannot
+  // resolve out of order; the only failure is the channel being gone during
+  // teardown, which leaves a stale enabled flag that the next tab change
+  // corrects. Logged rather than thrown: this is chrome, not an action.
+  useEffect(() => {
+    void platform
+      .setCloseMenuEnabled(documents.docs.length > 0, documents.docs.length > 1)
+      .catch((error: unknown) => {
+        console.warn('Could not update the close menu', error);
+      });
+  }, [documents.docs.length, platform]);
 
   // Load file contents for restored tabs that only had a path.
   useEffect(() => {
@@ -1247,6 +1294,12 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
         case 'file.saveAs':
           if (current) void saveDocument(current, true);
           break;
+        case 'file.closeOthers':
+          void closeOthers(stateRef.current.activeId);
+          break;
+        case 'file.closeAll':
+          void closeAll();
+          break;
         case 'file.exportHtml':
           void exportHtml();
           break;
@@ -1332,6 +1385,8 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
     return dispose;
   }, [
     attemptClose,
+    closeAll,
+    closeOthers,
     exportHtml,
     newDocument,
     newFromClipboard,
@@ -1475,13 +1530,24 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
         </header>
 
         {documents.docs.length > 0 ? (
-          <DocumentTabs
-            docs={documents.docs}
-            activeId={documents.activeId}
-            onSelect={(id) => dispatch({ type: 'activate', id })}
-            onClose={(id) => void closeDocument(id)}
-            onMove={(id, to) => dispatch({ type: 'move', id, to })}
-          />
+          <>
+            <DocumentTabs
+              docs={documents.docs}
+              activeId={documents.activeId}
+              onSelect={(id) => dispatch({ type: 'activate', id })}
+              onClose={(id) => void closeDocument(id)}
+              onMove={(id, to) => dispatch({ type: 'move', id, to })}
+              containerRef={tabStripRef}
+            />
+            {/* Outside `.tabbar`: its keydown handler switches tabs on arrows,
+                and the menu must not receive those keys while it is open. */}
+            <TabContextMenu
+              scopeRef={tabStripRef}
+              onClose={(id) => void closeDocument(id)}
+              onCloseOthers={(id) => void closeOthers(id)}
+              onCloseAll={() => void closeAll()}
+            />
+          </>
         ) : null}
 
         {message ? (

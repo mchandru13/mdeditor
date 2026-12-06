@@ -1,5 +1,8 @@
 import type { DocState, DocumentStats, WorkspaceMode } from '../../lib/types';
 import type { PageSetting } from '../../lib/page';
+import { useSyncExternalStore } from 'react';
+import { formatCaret } from '../../lib/caret';
+import { getCaret, subscribeToCaret } from '../../lib/caretStore';
 import { canZoomIn, canZoomOut, formatZoom } from '../../lib/zoom';
 import { isDirty } from '../../state/documents';
 import { PageControls } from './PageControls';
@@ -45,6 +48,9 @@ export function StatusBar({
           ? 'Modified'
           : 'Saved';
 
+  const caret = useSyncExternalStore(subscribeToCaret, getCaret);
+  const caretText = caret ? formatCaret(caret) : null;
+
   // Deliberately not a live region: it now holds interactive controls, and the
   // statistics change on every keystroke, so announcing the whole bar would be
   // noise. Transient messages use the `.notice` banner, which is announced.
@@ -69,6 +75,12 @@ export function StatusBar({
       <span className="statusbar-item">
         {doc ? `${doc.encoding.eol === '\r\n' ? 'CRLF' : 'LF'}${doc.encoding.bom ? ' · BOM' : ''}` : ''}
       </span>
+
+      {caretText ? (
+        <span className="statusbar-item statusbar-caret" title={caretText.title}>
+          {caretText.text}
+        </span>
+      ) : null}
 
       <span className="statusbar-spacer" />
 

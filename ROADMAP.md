@@ -5,15 +5,25 @@ application builds, runs and passes its automated checks. Items are grouped by
 whether they are defects, deliberate limits, or enhancements that were considered
 and consciously deferred.
 
-Current state (2026-12-06, on `master` after 1.1.7, commit `de3f06a`): **495
-TypeScript tests and 43 Rust tests** pass. Every packaged check was re-run against a
-freshly built binary from this tree, not just the bundle in the checkout: `check:ui`
-39/39 in Edge, `check:app` 11/11 (a restored file tab **was** present this time, so
-that assertion ran rather than being skipped), `check:e2e` 20/20, `check:security`
-13/13 and `check:menu` 5/5. On Linux, `check:linux` 12/12 against an installed `.deb`
+Current state (2026-12-06, on branch `close-tabs-caret`): **525 TypeScript tests and
+44 Rust tests** pass. Every packaged check was re-run against a freshly built binary
+from this tree, not just the bundle in the checkout: `check:ui` 47/47 in Edge,
+`check:app` 11/11 (a restored file tab **was** present this time, so that assertion
+ran rather than being skipped), `check:e2e` 20/20, `check:security` 13/13 and
+`check:menu` 5/5. On Linux, `check:linux` 12/12 against an installed `.deb`
 in CI. `settings.json` was restored to its prior bytes afterwards and verified by
 hash. File associations for `.md` and `.markdown` are registered by the installer and
 verified by double-click and second-instance forwarding.
+
+`check:app`'s first run in this session failed its remote-document assertion on a
+`raw.githubusercontent.com` 403 and passed when re-run, which `AGENTS.md` documents
+as throttling rather than a regression.
+
+**The close menu's enablement command is verified by hand, not by a check.** No
+packaged script invokes `set_close_menu_enabled`; its acceptance was confirmed over
+CDP against the release binary (it returns `null` for both `hasTabs` states with no
+page errors, so the ACL permits it). Adding it to `check:app` is the outstanding
+automation, listed in §3.
 
 **`check:menu` is no longer blocked.** The previous version of this paragraph said UI
 Automation hung expanding a submenu and last passed 5/5 on 1.1.1. Re-run on
@@ -282,6 +292,7 @@ checks for full coverage.
 | Signed installer | Not done: requires a code-signing certificate and `bundle.windows.signCommand`. Until then Windows shows an unknown-publisher warning. |
 | Native menu item invocation | `check:menu` reads the menu bar, the File submenu (labels), the Edit submenu (`Add Comment…` accelerator), but this session cannot deliver input to the window, so item *behaviour* is covered by `tests/integration/app.test.tsx` rather than end to end. |
 | Auto-update | Not implemented. Would need a release host and signing. |
+| Close menu enablement | The native File → Close items are enabled and disabled by `set_close_menu_enabled`, driven from the tab count. Acceptance of that command is verified by hand over CDP (returns `null`, no ACL refusal), but **no packaged check invokes it**, and the items' actual greyed state is not asserted anywhere. Covered behaviourally: `tests/integration/app.test.tsx` asserts the frontend sends the right booleans. |
 | `npm audit` | Clean as of 1.1.1 (rechecked 2026-11-22 across 681 dependencies): 0 of every severity. An `overrides` entry pins the nested `katex` (pulled by `remark-math`) to the app's own patched version, which removed the duplicate entirely — verified by `npm ls katex` showing a single deduped `katex@0.19.1`. Recheck after dependency updates. |
 
 ---

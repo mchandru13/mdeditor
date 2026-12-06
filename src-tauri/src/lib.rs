@@ -126,6 +126,24 @@ fn close_window(window: tauri::Window) -> Result<(), String> {
     window.destroy().map_err(|err| err.to_string())
 }
 
+/// Keeps the native close items in step with the tab count. The frontend calls
+/// this when tabs open, close or switch — not on every keystroke.
+#[tauri::command]
+fn set_close_menu_enabled(
+    handles: State<'_, menu::CloseHandles<tauri::Wry>>,
+    has_tabs: bool,
+    has_other_tabs: bool,
+) -> Result<(), String> {
+    // Surfaced rather than swallowed: the only realistic failure is teardown,
+    // and a silently failed call leaves an item wrongly enabled with nothing to
+    // investigate it with.
+    handles
+        .close_all
+        .set_enabled(has_tabs)
+        .and_then(|()| handles.close_others.set_enabled(has_other_tabs))
+        .map_err(|err| err.to_string())
+}
+
 #[cfg(test)]
 mod argument_tests {
     use super::file_from_args;
@@ -199,13 +217,15 @@ pub fn run() {
             allow_asset_dir,
             load_settings,
             save_settings,
-            close_window
+            close_window,
+            set_close_menu_enabled
         ])
         .setup(|app| {
             // Windows are created from config before this hook runs, so the menu
             // must be attached to the main window explicitly; `set_menu` alone
             // only applies to windows created later.
-            let menu = menu::build(app.handle())?;
+            let (menu, close_handles) = menu::build(app.handle())?;
+            app.manage(close_handles);
             if let Some(window) = app.get_webview_window("main") {
                 window.set_menu(menu)?;
             } else {
