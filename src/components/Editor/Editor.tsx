@@ -15,6 +15,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 
 import type { DocId } from '../../lib/types';
+import { setCaret } from '../../lib/caretStore';
 
 export interface EditorHandle {
   focus(): void;
@@ -98,6 +99,23 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
     [],
   );
 
+  /**
+   * Publishes the caret to the status bar. One helper for both the mount report
+   * and the listener: the mount effect runs before the tab-swap effect resets
+   * the selection, so duplicating the maths would report a stale position on a
+   * restored tab. A ref like `onChangeRef`, because the view is created once and
+   * an inline callback would capture this render's closure.
+   */
+  const reportCaret = useCallback((view: EditorView) => {
+    const head = view.state.selection.main.head;
+    const line = view.state.doc.lineAt(head);
+    const selected = view.state.selection.ranges.reduce(
+      (total, range) => total + (range.to - range.from),
+      0,
+    );
+    setCaret({ line: line.number, column: head - line.from + 1, selected });
+  }, []);
+
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return undefined;
@@ -119,12 +137,14 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
         readOnlyCompartment.current.of(EditorState.readOnly.of(readOnly)),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) onChangeRef.current(update.state.doc.toString());
+          if (update.selectionSet || update.docChanged) reportCaret(update.view);
         }),
       ],
     });
 
     const view = new EditorView({ state, parent: host });
     viewRef.current = view;
+    reportCaret(view);
     if (initialScroll > 0) view.scrollDOM.scrollTop = initialScroll;
 
     const scrollHandler = () => onScroll?.(view.scrollDOM.scrollTop);
@@ -132,6 +152,10 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
 
     return () => {
       view.scrollDOM.removeEventListener('scroll', scrollHandler);
+      // The editor unmounting is what tells the status bar there is no caret —
+      // Read Mode and the last tab closing both go through here, and `App` has
+      // no way to know either happened.
+      setCaret(null);
       view.destroy();
       viewRef.current = null;
     };
