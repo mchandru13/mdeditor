@@ -520,6 +520,62 @@ check(
   JSON.stringify(await tabTitles()),
 );
 
+// ---- caret readout ---------------------------------------------------------
+// The status bar reports the caret where a caret exists, and nowhere else. The
+// readout lives in a store outside React state so that moving the caret does not
+// re-render the panes; this is the only check that it reaches the screen.
+await page.keyboard.press('Control+2');
+await page.waitForSelector('.cm-content', { timeout: 8000 });
+await page.locator('.cm-content').click();
+await page.keyboard.press('Control+Home');
+await page.waitForSelector('.statusbar-caret', { timeout: 5000 });
+const caretStart = await page.locator('.statusbar-caret').innerText();
+check(
+  'the status bar reports the caret while editing',
+  /^Ln 1, Col 1$/.test(caretStart),
+  caretStart,
+);
+
+await page.keyboard.press('End');
+await page.waitForTimeout(100);
+const caretEnd = await page.locator('.statusbar-caret').innerText();
+check(
+  'the readout follows the caret',
+  /^Ln 1, Col ([2-9]|\d{2,})$/.test(caretEnd) && caretEnd !== caretStart,
+  `${caretStart} -> ${caretEnd}`,
+);
+
+await page.keyboard.press('Control+1');
+await page.waitForSelector('.statusbar-caret', { state: 'detached', timeout: 8000 });
+check('the caret readout is absent in Read Mode', true);
+
+// Width: the readout must not starve the document path, the only item that can
+// shrink. A 20 MB document's worst case cannot be produced here, so the cap is
+// pinned by tests/unit/caret.test.ts; this proves a real one tolerates the bar.
+await page.keyboard.press('Control+2');
+await page.waitForSelector('.cm-content', { timeout: 8000 });
+await page.locator('.cm-content').click();
+await page.setViewportSize({ width: 1024, height: 700 });
+const bar = await page.evaluate(() => {
+  const statusbar = document.querySelector('.statusbar');
+  const path = document.querySelector('.statusbar-path');
+  return {
+    scrollWidth: statusbar.scrollWidth,
+    clientWidth: statusbar.clientWidth,
+    pathWidth: path ? Math.round(path.getBoundingClientRect().width) : null,
+  };
+});
+check(
+  'the status bar fits with the caret readout present',
+  bar.scrollWidth <= bar.clientWidth,
+  JSON.stringify(bar),
+);
+check(
+  'the readout does not collapse the document path',
+  bar.pathWidth === null || bar.pathWidth > 0,
+  JSON.stringify(bar),
+);
+
 await browser.close();
 
 const failed = checks.filter((entry) => !entry.ok);
