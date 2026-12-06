@@ -87,13 +87,33 @@ export function findSourceMatches(
   return matches;
 }
 
+/**
+ * Shape a match into a Range, or null when the node it refers to can no longer
+ * hold those offsets.
+ *
+ * `apply` is called with matches collected before the highlight was applied, and
+ * clearing a highlight calls `parent.normalize()` — which merges the very text
+ * nodes those matches point at. Re-applying (stepping to the next match) then
+ * addresses offsets past the end of the node and `setStart` throws
+ * IndexSizeError. A stale match has nothing useful to show, so it is dropped
+ * rather than clamped to some nearby text.
+ */
+function toRange(match: TextMatch): Range | null {
+  const length = match.node.data.length;
+  if (match.end > length) return null;
+  const range = match.node.ownerDocument.createRange();
+  range.setStart(match.node, match.start);
+  range.setEnd(match.node, match.end);
+  return range;
+}
+
 export function matchRanges(matches: TextMatch[]): Range[] {
-  return matches.map((match) => {
-    const range = match.node.ownerDocument.createRange();
-    range.setStart(match.node, match.start);
-    range.setEnd(match.node, match.end);
-    return range;
-  });
+  const ranges: Range[] = [];
+  for (const match of matches) {
+    const range = toRange(match);
+    if (range) ranges.push(range);
+  }
+  return ranges;
 }
 
 interface HighlightRegistry {
@@ -164,6 +184,9 @@ export function createHighlighter(): Highlighter {
     for (const [node, list] of byNode) {
       const doc = node.ownerDocument;
       for (const match of list.slice().reverse()) {
+        // The node may have been merged or split by an earlier apply plus clear;
+        // offsets past its current length would throw here, outside the try.
+        if (match.end > node.data.length) continue;
         const range = doc.createRange();
         range.setStart(node, match.start);
         range.setEnd(node, match.end);
