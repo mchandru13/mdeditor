@@ -536,8 +536,12 @@ check(
   caretStart,
 );
 
+// Wait for the readout to change rather than sleeping: a fixed delay here would
+// be the same guessed-duration flake the print check already had removed.
 await page.keyboard.press('End');
-await page.waitForTimeout(100);
+await page
+  .locator('.statusbar-caret', { hasText: /^Ln 1, Col ([2-9]|\d{2,})$/ })
+  .waitFor({ timeout: 5000 });
 const caretEnd = await page.locator('.statusbar-caret').innerText();
 check(
   'the readout follows the caret',

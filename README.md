@@ -161,7 +161,7 @@ A native Windows menu bar exposes every action and its accelerator:
 
 | Menu | Items |
 |---|---|
-| File | New (Ctrl+N), Open… (Ctrl+O), Open from URL…, New from Clipboard, Save (Ctrl+S), Save As… (Ctrl+Shift+S), Export HTML…, Print / Export PDF… (Ctrl+P), Exit |
+| File | New (Ctrl+N), Open… (Ctrl+O), Open from URL…, New from Clipboard, Save (Ctrl+S), Save As… (Ctrl+Shift+S), Close Other Tabs, Close All Tabs, Export HTML…, Print / Export PDF… (Ctrl+P), Exit |
 | Edit | Undo (Ctrl+Z), Redo (Ctrl+Y), Cut, Copy, Paste, Select All, Find… (Ctrl+F), Replace… (Ctrl+H), Add Comment… (Ctrl+Shift+M), Edit Comment…, Remove Comment, Remove All Comments |
 | View | Read Mode (Ctrl+1), Edit Mode (Ctrl+2), Split Mode (Ctrl+3), Toggle Contents, Toggle Sync Scroll, Toggle Spell Check, Zoom In, Zoom Out, Actual Size, Theme ▸ Light / Dark / System |
 | Help | Keyboard Shortcuts, About Markdown Editor |
@@ -210,6 +210,10 @@ The installer adds the entry under `OpenWithProgids`; Windows may still ask whic
 Switching modes never reloads from disk, never discards edits and never creates a new document. Unsaved changes are preserved for every tab and shown as a dot on the tab.
 
 A new install starts in **Read Mode**, because reading needs no editor to load; the last used mode is restored after that.
+
+**Caret position.** In Edit and Split Mode the status bar reports the caret as `Ln 12, Col 48`, adding `· 124 selected` when text is selected. It is absent in Read Mode, where there is no caret. Line and column are 1-based and count characters, not display columns.
+
+**Closing tabs.** `Ctrl+W` and each tab's × close one tab. **File → Close Other Tabs** closes everything except the active tab, and **File → Close All Tabs** closes every tab; both are also on the tab strip's right-click menu, where they act on the tab you right-clicked rather than the active one. A batch with unsaved changes asks once, naming the dirty documents, and cancelling leaves every tab open. Both menu items are disabled when they would do nothing.
 
 **Zoom.** Read and Split share one level. *Ctrl++* / *Ctrl+-* step the rendered page through 50%, 67%, 75%, 80%, 90%, 100%, 110%, 125%, 150%, 175% and 200%, the status bar's −, + and percentage controls do the same, and the percentage button resets to 100% (*Ctrl+0*). It scales the document — text, tables, code, math and diagrams — not the application chrome, and the level is remembered between sessions. The range stops at 200% because `zoom` scales the available width too: in Split Mode at the smallest window a 300% page reflows to a handful of characters per line. Edit Mode has no preview, so the controls are disabled there.
 
