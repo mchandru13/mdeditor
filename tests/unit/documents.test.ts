@@ -124,6 +124,84 @@ describe('documents reducer', () => {
   });
 });
 
+/** Batch closing generalises `close`; the active-tab rule must agree with it. */
+describe('closing tabs in bulk', () => {
+  function fourDocs() {
+    const docs = [fileDoc('a.md', '# A'), fileDoc('b.md', '# B'), fileDoc('c.md', '# C'), fileDoc('d.md', '# D')];
+    let state = emptyDocumentsState();
+    for (const doc of docs) state = documentsReducer(state, { type: 'open', doc });
+    return { state, docs };
+  }
+
+  it('closes every listed tab at once', () => {
+    const { state, docs } = fourDocs();
+
+    const closed = documentsReducer(state, {
+      type: 'closeMany',
+      ids: docs.map((doc) => doc.id),
+    });
+
+    expect(closed.docs).toHaveLength(0);
+    expect(closed.activeId).toBeNull();
+  });
+
+  it('keeps the active tab active when it is not in the batch', () => {
+    const { state, docs } = fourDocs();
+    const activated = documentsReducer(state, { type: 'activate', id: docs[1]!.id });
+
+    const closed = documentsReducer(activated, {
+      type: 'closeMany',
+      ids: [docs[0]!.id, docs[2]!.id],
+    });
+
+    expect(closed.docs.map((doc) => doc.title)).toEqual(['b.md', 'd.md']);
+    expect(closed.activeId).toBe(docs[1]!.id);
+  });
+
+  it('activates the nearest surviving tab when the active tab is closed', () => {
+    const { state, docs } = fourDocs();
+    // d is active; close b and c so the successor of the first removed index is d.
+    const activated = documentsReducer(state, { type: 'activate', id: docs[3]!.id });
+
+    const closed = documentsReducer(activated, {
+      type: 'closeMany',
+      ids: [docs[1]!.id, docs[2]!.id],
+    });
+
+    expect(closed.docs.map((doc) => doc.title)).toEqual(['a.md', 'd.md']);
+    expect(closed.activeId).toBe(docs[3]!.id);
+  });
+
+  it('falls back to the predecessor when nothing survives after the batch', () => {
+    const { state, docs } = fourDocs();
+    const activated = documentsReducer(state, { type: 'activate', id: docs[2]!.id });
+
+    const closed = documentsReducer(activated, {
+      type: 'closeMany',
+      ids: [docs[2]!.id, docs[3]!.id],
+    });
+
+    expect(closed.docs.map((doc) => doc.title)).toEqual(['a.md', 'b.md']);
+    expect(closed.activeId).toBe(docs[1]!.id);
+  });
+
+  it('returns the same state when the batch closes nothing', () => {
+    const { state } = fourDocs();
+
+    expect(documentsReducer(state, { type: 'closeMany', ids: [] })).toBe(state);
+    expect(documentsReducer(state, { type: 'closeMany', ids: ['nope'] })).toBe(state);
+  });
+
+  it('matches the single close for a one-tab batch', () => {
+    const { state, docs } = fourDocs();
+
+    const single = documentsReducer(state, { type: 'close', id: docs[2]!.id });
+    const many = documentsReducer(state, { type: 'closeMany', ids: [docs[2]!.id] });
+
+    expect(many).toEqual(single);
+  });
+});
+
 /**
  * Tab order is the `docs` array and nothing else, so reordering is a splice. It
  * must not disturb the active tab, the contents, or identity when it is a no-op —
