@@ -119,6 +119,37 @@ try {
   check('replace all edits source and preview', true);
   await page.keyboard.press('Escape');
 
+  // --- stepping through matches -------------------------------------------
+  // Read Mode uses the <mark> fallback when the engine has no Custom Highlight
+  // API, and the app is in Split Mode here, so this exercises the path that threw
+  // IndexSizeError: clear() merges the text nodes, then apply() addresses their
+  // old offsets. Stepping twice is the minimum that reaches it.
+  await page.keyboard.press('Control+3');
+  await page.waitForSelector('.markdown-body', { timeout: 10000 });
+  await page.keyboard.press('Control+f');
+  const stepInput = page.locator('input[aria-label="Search text"]');
+  await stepInput.fill('e');
+  await page.waitForFunction(
+    () => /\d+ of \d+/.test(document.body.textContent ?? ''),
+    undefined,
+    { timeout: 10000 },
+  );
+  const before = await page.evaluate(
+    () => document.body.textContent?.match(/(\d+) of (\d+)/)?.slice(1, 3) ?? null,
+  );
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  const after = await page.evaluate(
+    () => document.body.textContent?.match(/(\d+) of (\d+)/)?.slice(1, 3) ?? null,
+  );
+  check(
+    'stepping through matches keeps advancing',
+    before !== null && after !== null && before[1] === after[1] && before[0] !== after[0],
+    `${JSON.stringify(before)} -> ${JSON.stringify(after)}`,
+  );
+  await page.keyboard.press('Escape');
+
   // --- save ---------------------------------------------------------------
   await page.keyboard.press('Control+s');
   // Wait for *this* tab to be clean; other restored tabs may still be dirty.

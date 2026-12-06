@@ -9,15 +9,18 @@ Current state (2026-12-06, on `master` after 1.1.9): **545 TypeScript tests and
 44 Rust tests** pass. Every packaged check was re-run against a freshly built binary
 from this tree, not just the bundle in the checkout: `check:ui` 49/49 in Edge,
 `check:app` 11/11 (a restored file tab **was** present this time, so that assertion
-ran rather than being skipped), `check:e2e` 20/20, `check:security` 13/13 and
+ran rather than being skipped), `check:e2e` 21/21, `check:security` 13/13 and
 `check:menu` 5 passed with 1 skipped. On Linux, `check:linux` 12/12 against an
 installed `.deb` in CI. `settings.json` was restored to its prior bytes afterwards
 and verified by hash. File associations for `.md` and `.markdown` are registered by the installer and
 verified by double-click and second-instance forwarding.
 
-Those packaged figures were measured on the 1.1.9 build. The search fix committed
-after it (`d527c4b`) is covered by `npm test` only; the packaged checks have not
-been re-run against it.
+Those packaged figures were measured on the 1.1.9 build, then re-measured on a
+build that includes the search fix (`d527c4b`): `check:app` 11/11, `check:e2e`
+21/21 — including a new assertion that steps through matches, which is the path
+that threw — `check:security` 13/13, `check:ui` 49/49, `check:menu` 5 passed with
+1 skipped. `settings.json` was backed up and restored either time; the hash
+matched.
 
 `check:app`'s first run in this session failed its remote-document assertion on a
 `raw.githubusercontent.com` 403 and passed when re-run, which `AGENTS.md` documents
