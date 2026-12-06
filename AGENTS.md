@@ -122,8 +122,8 @@ Changing anything above requires updating `README.md` §Security and
 Run what the change touches; run more when unsure.
 
 ```bash
-npm test                 # 495 Vitest tests
-npm run test:rust        # 43 cargo tests
+npm test                 # 541 Vitest tests
+npm run test:rust        # 44 cargo tests
 npm run typecheck && npm run lint && npm run build
 npm run check:ui         # needs `npm run preview` on :4173 and Edge
 npm run check:app        # packaged app over CDP; needs a release build
