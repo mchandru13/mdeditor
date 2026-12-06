@@ -2043,3 +2043,23 @@ describe('close menu enablement', () => {
     );
   });
 });
+
+/** The context menu must reach the same handlers as the File menu. */
+describe('tab context menu in the app', () => {
+  it('closes a tab from its right-click menu', async () => {
+    const { platform } = renderApp({
+      files: { 'C:\\docs\\a.md': 'A\n', 'C:\\docs\\b.md': 'B\n' },
+    });
+    await act(async () => {
+      platform.dragDrop(['C:\\docs\\a.md', 'C:\\docs\\b.md']);
+    });
+    const tabs = await screen.findAllByRole('tab');
+    expect(tabs).toHaveLength(2);
+
+    fireEvent.contextMenu(tabs[0]!, { clientX: 30, clientY: 30 });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Close Other Tabs' }));
+
+    await waitFor(() => expect(screen.getAllByRole('tab')).toHaveLength(1));
+    expect(screen.getByRole('tab')).toHaveTextContent('a.md');
+  });
+});

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import { DocumentTabs } from './components/DocumentTabs/DocumentTabs';
+import { TabContextMenu } from './components/DocumentTabs/TabContextMenu';
 import { UrlDialog } from './components/Dialogs/UrlDialog';
 import { CommentDialog } from './components/Dialogs/CommentDialog';
 import { InfoDialog, type InfoDialogKind } from './components/Dialogs/InfoDialog';
@@ -133,6 +134,7 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
   const viewerRef = useRef<ViewerHandle | null>(null);
   const viewerElementRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<EditorHandle | null>(null);
+  const tabStripRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<Renderer | null>(null);
   const highlighterRef = useRef<Highlighter | null>(null);
   const searchKeyRef = useRef('');
@@ -1524,13 +1526,24 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
         </header>
 
         {documents.docs.length > 0 ? (
-          <DocumentTabs
-            docs={documents.docs}
-            activeId={documents.activeId}
-            onSelect={(id) => dispatch({ type: 'activate', id })}
-            onClose={(id) => void closeDocument(id)}
-            onMove={(id, to) => dispatch({ type: 'move', id, to })}
-          />
+          <>
+            <DocumentTabs
+              docs={documents.docs}
+              activeId={documents.activeId}
+              onSelect={(id) => dispatch({ type: 'activate', id })}
+              onClose={(id) => void closeDocument(id)}
+              onMove={(id, to) => dispatch({ type: 'move', id, to })}
+              containerRef={tabStripRef}
+            />
+            {/* Outside `.tabbar`: its keydown handler switches tabs on arrows,
+                and the menu must not receive those keys while it is open. */}
+            <TabContextMenu
+              scopeRef={tabStripRef}
+              onClose={(id) => void closeDocument(id)}
+              onCloseOthers={(id) => void closeOthers(id)}
+              onCloseAll={() => void closeAll()}
+            />
+          </>
         ) : null}
 
         {message ? (
