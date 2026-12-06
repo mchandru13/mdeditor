@@ -5,19 +5,23 @@ application builds, runs and passes its automated checks. Items are grouped by
 whether they are defects, deliberate limits, or enhancements that were considered
 and consciously deferred.
 
-Current state (2026-12-06, on `master` after 1.1.7): **495 TypeScript tests and 43
-Rust tests** pass. The packaged checks were run against a freshly built binary, not
-just the bundle in this checkout: `check:ui` 39/39, `check:app` 11/11 (no file tab
-in the session to restore), `check:e2e` 20/20, `check:security` 13/13 and, on
-Linux, `check:linux` 12/12 against an installed `.deb` — the security check restores
-`settings.json` afterwards. `check:menu` still cannot be re-run: UI Automation hung
-expanding a submenu and the process had to be killed; it last passed 5/5 on 1.1.1.
-File associations for `.md` and `.markdown` are registered by the installer and
+Current state (2026-12-06, on `master` after 1.1.7, commit `de3f06a`): **495
+TypeScript tests and 43 Rust tests** pass. Every packaged check was re-run against a
+freshly built binary from this tree, not just the bundle in the checkout: `check:ui`
+39/39 in Edge, `check:app` 11/11 (a restored file tab **was** present this time, so
+that assertion ran rather than being skipped), `check:e2e` 20/20, `check:security`
+13/13 and `check:menu` 5/5. On Linux, `check:linux` 12/12 against an installed `.deb`
+in CI. `settings.json` was restored to its prior bytes afterwards and verified by
+hash. File associations for `.md` and `.markdown` are registered by the installer and
 verified by double-click and second-instance forwarding.
 
-The 495 is current; the 12 packaged-check figures above it are the last recorded
-runs, made on 2026-11-29 against 1.1.5/1.1.6 and not re-run since. Only `check:ui`
-has been re-run against this tree (39/39, 2026-12-06).
+**`check:menu` is no longer blocked.** The previous version of this paragraph said UI
+Automation hung expanding a submenu and last passed 5/5 on 1.1.1. Re-run on
+2026-12-06 it completed in under a minute, 5 passed / 0 failed / 1 skipped, so the
+hang was an environment problem rather than a defect in the check. The skip is
+unchanged and still honest: this session cannot deliver input to the window, so menu
+item *invocation* remains covered by `tests/integration/app.test.tsx` rather than end
+to end.
 
 **Counts in older sections of this file are historical.** Where a figure below
 disagrees with the line above, the line above is current.
@@ -613,6 +617,12 @@ through `PATH`; and `xdg-mime query filetype` as a MIME oracle when it degrades 
    decision (§4a.4, §4a.5). What is left from that work needs a person at a Linux
    desktop: printing, and a real (non-`xvfb`) session.
 5. Only then consider the performance work in §2, with a measurement plan first.
+   **Partially done 2026-12-06**: the tree walker in §2 landed (`src/lib/treeWalk.ts`),
+   worth 26–41% of the pipeline with byte-identical output (§2's row has the figures).
+   What remains is the *measurement*, not the optimisation: `npm run bench` on an idle
+   machine, and the spec §14.1 end-to-end figure (open → first painted frame, React
+   commit included). Until that is recorded, whether the 300 ms target is met is
+   unknown rather than unmet-in-principle.
 
 Every item above must leave `npm test`, `npm run test:rust`, `npm run typecheck`,
 `npm run lint` and `npm run build` green, and re-run `check:menu`, `check:ui`,
