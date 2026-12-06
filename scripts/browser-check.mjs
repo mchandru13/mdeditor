@@ -632,6 +632,75 @@ check(
   JSON.stringify(bar),
 );
 
+// ---- the outline follows the reader (README "Table of contents") ----------
+// The sidebar shows roughly 20 headings, so on a long document the active link
+// used to scroll below the fold and the highlight was lost. It has to move the
+// sidebar *and* leave the page where the reader put it — the 1.1.4 bug was
+// `scrollIntoView` dragging the whole workspace.
+const LONG_DOC = [
+  '# Outline follow',
+  '',
+  ...Array.from({ length: 40 }, (_, i) => `## Section ${i}\n\nBody for section ${i}.\n`),
+].join('\n');
+
+await page.evaluate((text) => {
+  const platform = window.__fakePlatform;
+  const path = 'C:\\Users\\example\\outline-follow.md';
+  platform.files.set(path, text);
+  platform.dragDrop([path]);
+}, LONG_DOC);
+
+// Read Mode is what shows the outline; wait for that document, not just the
+// element, because the drag loads its contents asynchronously.
+await page.keyboard.press('Control+1');
+await page.waitForFunction(
+  () => document.querySelectorAll('.toc-link').length >= 40,
+  undefined,
+  { timeout: 15000 },
+);
+
+await page.evaluate(() => {
+  const link = document.querySelectorAll('.toc-link')[38];
+  // Jump the page to the last section, which is what scroll-spy reacts to.
+  link?.click();
+});
+await page.waitForFunction(
+  () => {
+    const active = document.querySelector('.toc-link.active');
+    if (!active) return false;
+    const sidebar = document.querySelector('.sidebar');
+    const box = active.getBoundingClientRect();
+    const view = sidebar.getBoundingClientRect();
+    return box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
+  },
+  undefined,
+  { timeout: 8000 },
+);
+
+const followed = await page.evaluate(() => {
+  const sidebar = document.querySelector('.sidebar');
+  const active = document.querySelector('.toc-link.active');
+  const workspace = document.querySelector('.workspace');
+  const box = active.getBoundingClientRect();
+  const view = sidebar.getBoundingClientRect();
+  return {
+    activeText: active.textContent,
+    sidebarScrollTop: sidebar.scrollTop,
+    activeVisible: box.top >= view.top - 1 && box.bottom <= view.bottom + 1,
+    workspaceScrollTop: workspace.scrollTop,
+  };
+});
+check(
+  'the outline scrolls to keep the active heading visible',
+  followed.activeVisible && followed.sidebarScrollTop > 0,
+  JSON.stringify(followed),
+);
+check(
+  'scrolling the outline leaves the workspace still',
+  followed.workspaceScrollTop === 0,
+  JSON.stringify(followed),
+);
+
 await browser.close();
 
 const failed = checks.filter((entry) => !entry.ok);

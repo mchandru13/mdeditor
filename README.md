@@ -212,6 +212,8 @@ The installer adds the entry under `OpenWithProgids`; Windows may still ask whic
 
 Switching modes never reloads from disk, never discards edits and never creates a new document. Unsaved changes are preserved for every tab and shown as a dot on the tab.
 
+**The outline follows the current section.** The sidebar shows the headings of the rendered document and highlights the one you are reading. The sidebar scrolls itself to keep that highlight visible, and only when it would otherwise be out of view — on a long document the outline is most useful precisely when it overflows. Scrolling the outline never moves the document.
+
 A new install starts in **Read Mode**, because reading needs no editor to load; the last used mode is restored after that.
 
 **Caret position.** In Edit and Split Mode the status bar reports the caret as `Ln 12, Col 48`, adding `· 124 selected` when text is selected. It is absent in Read Mode, where there is no caret. Line and column are 1-based and count characters, not display columns.
