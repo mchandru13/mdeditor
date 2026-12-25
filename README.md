@@ -15,6 +15,7 @@ Every published build is a GitHub Release:
 
 | Release | Installer | Notes |
 |---|---|---|
+| v1.1.11 | `Markdown Editor_1.1.11_x64-setup.exe`, `markdown-editor_1.1.11_amd64.deb` | A preview rendering failure no longer takes down the workspace; tabs, editor and Save stay usable with a Try again action |
 | v1.1.10 | `Markdown Editor_1.1.10_x64-setup.exe`, `markdown-editor_1.1.10_amd64.deb` | Stepping through search results no longer kills the search bar after the second match |
 | v1.1.9 | `Markdown Editor_1.1.9_x64-setup.exe`, `markdown-editor_1.1.9_amd64.deb` | The outline scrolls to keep the current section visible; a silent install that inherited a `%TEMP%` location is redirected to the documented folder |
 | v1.1.8 | `Markdown Editor_1.1.8_x64-setup.exe`, `markdown-editor_1.1.8_amd64.deb` | Close Other Tabs / Close All Tabs in the File menu and on the tab strip's right-click menu; the status bar reports line, column and selection in Edit and Split Mode |

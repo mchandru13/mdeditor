@@ -1,29 +1,22 @@
 # Roadmap
 
-Remaining work after Markdown Editor 1.1.10. Nothing here blocks normal use: the
+Remaining work after Markdown Editor 1.1.11. Nothing here blocks normal use: the
 application builds, runs and passes its automated checks. Items are grouped by
 whether they are defects, deliberate limits, or enhancements that were considered
 and consciously deferred.
 
-Current state (2026-12-25, on `master` after 1.1.10): **548 TypeScript tests and
-44 Rust tests** pass in this tree. After the lockfile refresh and preview error
-boundary, `check:ui` was re-run and passed 49/49 in Edge. The packaged-app checks
-were last re-run on 2026-12-06 against a freshly built binary from that tree,
-before those two changes, so they have not been through the packaged checks. As
-of that run, `check:app` was 11/11 (a restored file tab **was** present that
-time, so the assertion ran rather than being skipped), `check:e2e` 21/21,
-`check:security` 13/13 and `check:menu` 5 passed with 1 skipped. On Linux,
-`check:linux` 12/12 against an installed `.deb` in CI. `settings.json` was
-restored to its prior bytes afterwards and verified by hash. File associations
-for `.md` and `.markdown` are registered by the installer and verified by
-double-click and second-instance forwarding.
-
-Those packaged figures were measured on the 1.1.9 build, then re-measured on a
-build that includes the search fix (`d527c4b`): `check:app` 11/11, `check:e2e`
-21/21 — including a new assertion that steps through matches, which is the path
-that threw — `check:security` 13/13, `check:ui` 49/49, `check:menu` 5 passed with
-1 skipped. `settings.json` was backed up and restored either time; the hash
-matched.
+Current state (2026-12-25, on `master` after 1.1.11): **548 TypeScript tests and
+44 Rust tests** pass in this tree. `check:ui` passed 49/49 in Edge. The packaged
+checks were re-run on 2026-12-25 against a freshly built binary from `bcea036`,
+which includes the lockfile refresh and preview error boundary: `check:app` 10
+passed, 0 failed, 1 skipped (the restored-file-tab assertion skipped because the
+session held no local file tab), `check:e2e` 21/21 (including stepping through
+search matches), `check:security` 13/13, and `check:menu` 5 passed, 0 failed, 1
+skipped. The release workflow's `verify`, Windows package and Linux `.deb` jobs
+all passed on `workflow_dispatch` at `18b24ce`. On Linux, `check:linux` 12/12
+against an installed `.deb` in CI. File associations for `.md` and `.markdown`
+are registered by the installer and verified by double-click and second-instance
+forwarding.
 
 `check:app`'s first run in this session failed its remote-document assertion on a
 `raw.githubusercontent.com` 403 and passed when re-run, which `AGENTS.md` documents

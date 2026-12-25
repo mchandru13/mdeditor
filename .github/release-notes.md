@@ -35,16 +35,18 @@ GitHub Actions from the `v{version}` tag.
 
 ## What changed in {version}
 
+- **A preview failure no longer takes down the workspace.** If a document cannot
+  be displayed, the tabs, editor and Save controls stay usable, and the preview
+  pane explains the error and offers **Try again**.
+
+Also in this line, from 1.1.10:
+
 - **Stepping through search results no longer breaks the search bar.** Pressing
   Enter to move to the next match could throw partway through a document with
   repeated text, leaving the bar stuck. The highlight is rebuilt on every step,
   and clearing the previous one merged the text nodes the next step still referred
   to, so it addressed text that no longer existed. Matches that no longer fit their
   node are now skipped instead.
-
-- **A preview failure no longer takes down the workspace.** If a document cannot
-  be displayed, the tabs, editor and Save controls stay usable, and the preview
-  pane explains the error and offers **Try again**.
 
 Also in this line, from 1.1.9:
 
