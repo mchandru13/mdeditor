@@ -14,6 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The release workflow's `verify` job repeats these frontend and Rust steps so
+  # a tag build is checked before publishing. Keep the two files in sync.
   frontend:
     name: TypeScript, tests and browser check
     runs-on: windows-latest

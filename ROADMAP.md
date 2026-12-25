@@ -1,19 +1,22 @@
 # Roadmap
 
-Remaining work after Markdown Editor 1.1.4. Nothing here blocks normal use: the
+Remaining work after Markdown Editor 1.1.10. Nothing here blocks normal use: the
 application builds, runs and passes its automated checks. Items are grouped by
 whether they are defects, deliberate limits, or enhancements that were considered
 and consciously deferred.
 
-Current state (2026-12-06, on `master` after 1.1.10): **545 TypeScript tests and
-44 Rust tests** pass. Every packaged check was re-run against a freshly built binary
-from this tree, not just the bundle in the checkout: `check:ui` 49/49 in Edge,
-`check:app` 11/11 (a restored file tab **was** present this time, so that assertion
-ran rather than being skipped), `check:e2e` 21/21, `check:security` 13/13 and
-`check:menu` 5 passed with 1 skipped. On Linux, `check:linux` 12/12 against an
-installed `.deb` in CI. `settings.json` was restored to its prior bytes afterwards
-and verified by hash. File associations for `.md` and `.markdown` are registered by the installer and
-verified by double-click and second-instance forwarding.
+Current state (2026-12-25, on `master` after 1.1.10): **548 TypeScript tests and
+44 Rust tests** pass in this tree. After the lockfile refresh and preview error
+boundary, `check:ui` was re-run and passed 49/49 in Edge. The packaged-app checks
+were last re-run on 2026-12-06 against a freshly built binary from that tree,
+before those two changes, so they have not been through the packaged checks. As
+of that run, `check:app` was 11/11 (a restored file tab **was** present that
+time, so the assertion ran rather than being skipped), `check:e2e` 21/21,
+`check:security` 13/13 and `check:menu` 5 passed with 1 skipped. On Linux,
+`check:linux` 12/12 against an installed `.deb` in CI. `settings.json` was
+restored to its prior bytes afterwards and verified by hash. File associations
+for `.md` and `.markdown` are registered by the installer and verified by
+double-click and second-instance forwarding.
 
 Those packaged figures were measured on the 1.1.9 build, then re-measured on a
 build that includes the search fix (`d527c4b`): `check:app` 11/11, `check:e2e`
@@ -304,7 +307,7 @@ checks for full coverage.
 | Native menu item invocation | `check:menu` reads the menu bar, the File submenu (labels), the Edit submenu (`Add Comment…` accelerator), but this session cannot deliver input to the window, so item *behaviour* is covered by `tests/integration/app.test.tsx` rather than end to end. |
 | Auto-update | Not implemented. Would need a release host and signing. |
 | Close menu enablement | The native File → Close items are enabled and disabled by `set_close_menu_enabled`, driven from the tab count. Acceptance of that command is verified by hand over CDP (returns `null`, no ACL refusal), but **no packaged check invokes it**, and the items' actual greyed state is not asserted anywhere. Covered behaviourally: `tests/integration/app.test.tsx` asserts the frontend sends the right booleans. |
-| `npm audit` | Clean as of 1.1.1 (rechecked 2026-11-22 across 681 dependencies): 0 of every severity. An `overrides` entry pins the nested `katex` (pulled by `remark-math`) to the app's own patched version, which removed the duplicate entirely — verified by `npm ls katex` showing a single deduped `katex@0.19.1`. Recheck after dependency updates. |
+| `npm audit` | Clean as of 2026-12-25 (0 vulnerabilities across 681 packages): 0 of every severity. The lockfile now resolves `dompurify@3.5.2`, `cross-spawn@7.1.2` and `minimatch@11.0.23` within the existing ranges. An `overrides` entry pins the nested `katex` (pulled by `remark-math`) to the app's own patched version, which removed the duplicate entirely — verified by `npm ls katex` showing a single deduped `katex@0.19.1`. Recheck after dependency updates. |
 
 ---
 

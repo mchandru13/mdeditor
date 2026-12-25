@@ -1,6 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+
+// Testing Library's waitFor/findBy timeout is separate from Vitest's 30s
+// testTimeout. Under a full parallel run the default 1s has failed tests that
+// pass alone; give async assertions more headroom.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

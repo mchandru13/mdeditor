@@ -1,7 +1,9 @@
 # Handoff — mdeditor
 
-Written 2026-11-29, updated after the Linux packaging session. Read this first,
-then only the files you need.
+> **Historical snapshot:** written 2026-11-29 and last refreshed for v1.1.4.
+> The counts, installed builds and "next" steps below describe that point, not
+> today's tree. For the current state read the top of [ROADMAP.md](ROADMAP.md)
+> first.
 
 ## What this is
 
@@ -18,7 +20,7 @@ actually mattered in this repo:
 - Never say "verified" for something you did not run.
 - Prefer "I measured X and saw Y" over "this should work".
 
-## Current state (verified, not assumed)
+## State at that snapshot (verified, not assumed)
 
 | Item | Value |
 |---|---|
@@ -189,7 +191,8 @@ more reachable than this repo previously claimed, but not fully:
   `settings.json` before concluding anything about what the app opened.
 - Two tests (`replace in split mode`, `page.test.tsx`) flake occasionally in a
   full parallel run only; they pass alone and in repeated full runs. Signature is
-  RTL's 1 s async timeout under 30 parallel jsdom environments. Not yet fixed.
+  RTL's 1 s async timeout under 30 parallel jsdom environments. At this snapshot
+  they were not fixed; `tests/setup.ts` later raised `asyncUtilTimeout` to 5 s.
 
 ## Project map (only what matters)
 

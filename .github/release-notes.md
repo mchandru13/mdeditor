@@ -27,7 +27,7 @@ GitHub Actions from the `v{version}` tag.
   is written as a Markdown blockquote next to what it refers to
 - **GitHub-flavoured Markdown**: tables, task lists, footnotes, strikethrough, autolinks
 - **KaTeX** math and **Mermaid** diagrams, rendered locally
-- **Search and replace** with match count, case and whole-word options
+- **Search and replace** with match count and a case-sensitivity toggle
 - **Outline** panel, **export to standalone HTML**, **print**
 - **Light / dark / follow-system** themes
 - Restores open tabs and preferences on start
@@ -41,6 +41,10 @@ GitHub Actions from the `v{version}` tag.
   and clearing the previous one merged the text nodes the next step still referred
   to, so it addressed text that no longer existed. Matches that no longer fit their
   node are now skipped instead.
+
+- **A preview failure no longer takes down the workspace.** If a document cannot
+  be displayed, the tabs, editor and Save controls stay usable, and the preview
+  pane explains the error and offers **Try again**.
 
 Also in this line, from 1.1.9:
 
@@ -162,8 +166,11 @@ Still the reason to upgrade if you are on an older version:
 ## Verification
 
 A tagged build checks that the version in `package.json`, `src-tauri/Cargo.toml`
-and `src-tauri/tauri.conf.json` all agree with the tag, and the packaging step
-type-checks the frontend (`tsc --noEmit`). The Vitest and Cargo suites run in CI
-on every push and pull request, not in the release workflow. For the checks
-covered and, more importantly, the ones that are not automated, see
+and `src-tauri/tauri.conf.json` all agree with the tag. Before publishing, a
+verification job runs the same frontend and Rust checks as CI on a Windows runner:
+type check, lint, Vitest, production build, Cargo tests and the browser check
+(`check:ui`). The packages build in parallel and are published only when
+verification and every package build succeed. Packaged-app checks still run
+separately. For the checks covered and, more importantly, the ones that are not
+automated, see
 [ROADMAP.md](https://github.com/mchandru13/mdeditor/blob/master/ROADMAP.md).

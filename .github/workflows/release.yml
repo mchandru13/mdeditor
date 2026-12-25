@@ -12,6 +12,82 @@ permissions:
   contents: write
 
 jobs:
+  # Tag pushes do not trigger ci.yml, so the release path runs the same checks
+  # itself; keep these steps in sync with the frontend and native jobs in ci.yml.
+  # Packaging runs concurrently to keep the release quick; publishing waits for
+  # both this job and every package build.
+  verify:
+    name: Verify release candidate
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit and integration tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+      # tauri-build reads the frontend dist, which the build above produced.
+      - name: Rust tests
+        run: npm run test:rust
+
+      # The server and the check share one step: a server started in an earlier
+      # step is reaped when that step ends. Same arrangement as ci.yml.
+      - name: Browser check
+        shell: pwsh
+        run: |
+          $preview = Start-Process -FilePath "npm.cmd" -ArgumentList "run", "preview" `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\preview.log" `
+            -RedirectStandardError "$env:RUNNER_TEMP\preview.err" `
+            -NoNewWindow -PassThru
+
+          $ready = $false
+          foreach ($attempt in 1..60) {
+            try {
+              if ((Invoke-WebRequest http://localhost:4173 -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200) {
+                $ready = $true
+                break
+              }
+            } catch {
+              Start-Sleep -Seconds 1
+            }
+          }
+          if (-not $ready) {
+            Get-Content "$env:RUNNER_TEMP\preview.log", "$env:RUNNER_TEMP\preview.err" -ErrorAction SilentlyContinue
+            throw "The preview server did not become reachable on port 4173."
+          }
+
+          node scripts/browser-check.mjs http://localhost:4173
+          if ($LASTEXITCODE -ne 0) {
+            throw "The browser check failed with exit code $LASTEXITCODE."
+          }
+
+          taskkill.exe /T /F /PID $preview.Id | Out-Null
+
   package:
     name: Build and publish Windows installers
     runs-on: windows-latest
@@ -181,7 +257,7 @@ jobs:
   # racing to create it and overwriting each other's notes.
   publish:
     name: Publish release
-    needs: [package, linux-package]
+    needs: [package, linux-package, verify]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-22.04
     timeout-minutes: 15

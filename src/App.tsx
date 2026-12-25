@@ -12,6 +12,7 @@ import { Toc } from './components/Toc/Toc';
 import { StatusBar } from './components/Toolbar/StatusBar';
 import { Toolbar } from './components/Toolbar/Toolbar';
 import { MarkdownView } from './components/Viewer/MarkdownView';
+import { PreviewErrorBoundary } from './components/Viewer/PreviewErrorBoundary';
 import { SelectionContextMenu } from './components/Viewer/SelectionContextMenu';
 import { Viewer, type ViewerHandle } from './components/Viewer/Viewer';
 import { WorkspaceModeSelector } from './components/WorkspaceModeSelector/WorkspaceModeSelector';
@@ -1630,11 +1631,13 @@ export function App({ platform: providedPlatform, initialMode }: AppProps) {
                     empty={!render.output && !render.error ? <p className="viewer-loading">Rendering…</p> : undefined}
                   >
                     {render.output ? (
-                      <MarkdownView
-                        tree={render.output.hast}
-                        theme={resolvedTheme}
-                        onAnchor={onAnchor}
-                      />
+                      <PreviewErrorBoundary resetKey={render.output}>
+                        <MarkdownView
+                          tree={render.output.hast}
+                          theme={resolvedTheme}
+                          onAnchor={onAnchor}
+                        />
+                      </PreviewErrorBoundary>
                     ) : null}
                   </Viewer>
                 </>

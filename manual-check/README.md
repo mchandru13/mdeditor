@@ -145,12 +145,9 @@ construction.
 
 ## Recording the result
 
-Three files, all of which currently claim these are unverified:
-
-- `ROADMAP.md` §3 — the three rows
-- `README.md` — verification table (note: currently a **1.1.3 snapshot**, so say
-  which build any new row describes)
-- `HANDOFF.md` — "what has not been verified"
+`ROADMAP.md` §3 records the current status of each check. `README.md` keeps the
+historical verification table, and `HANDOFF.md` is the 2026-11-29 snapshot, so
+say which build any new row describes.
 
 Record what you saw, not what should have happened. If something fails, that is a
 finding: keep the payload that caught it.

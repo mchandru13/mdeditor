@@ -114,8 +114,8 @@ Two GitHub Actions workflows live in `.github/workflows/`:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, 545 tests, production build, and `check:ui` in Edge — plus `cargo test` and a Linux job that builds the `.deb` and runs `check:linux` |
-| `Release` | a `v*` tag, or manual dispatch | builds the NSIS/MSI installers on Windows and the `.deb` in a Linux container, then a single job publishes all three with checksums |
+| `CI` | every push to `master`, pull requests, manual dispatch | type-check, lint, the Vitest suite, production build, and `check:ui` in Edge — plus `cargo test` and a Linux job that builds the `.deb` and runs `check:linux` |
+| `Release` | a `v*` tag, or manual dispatch | verifies the frontend and Rust code plus `check:ui`; builds the NSIS/MSI installers on Windows and the `.deb` in a Linux container; a tag run publishes all three with checksums after verification and packaging succeed |
 
 The Linux build runs in a pinned `ubuntu:22.04` container rather than on `ubuntu-latest`, because the glibc floor is set by the build machine and a newer runner image would silently raise the minimum supported distribution. `src-tauri/tauri.linux.conf.json` supplies the Linux targets, so the shared config still builds NSIS and MSI unchanged.
 
@@ -432,8 +432,8 @@ Lighthouse cannot interact with the application, so this measures the **empty wo
 ## Testing
 
 ```bash
-npm test        # 441 tests (Vitest + React Testing Library, jsdom)
-npm run test:rust  # 43 tests (cargo test)
+npm test        # Vitest + React Testing Library, jsdom
+npm run test:rust  # cargo test
 ```
 
 Coverage:
@@ -453,7 +453,7 @@ Two Playwright scripts exercise the real UI in Edge (the same Chromium engine as
 
 ```bash
 npm run preview          # in one terminal
-npm run check:ui         # 30 assertions against http://localhost:4173
+npm run check:ui -- http://localhost:4173
 ```
 
 ```bash
@@ -498,7 +498,7 @@ Everything below was executed on the reference machine (11th Gen Intel Core i5-1
 
 The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:ui` 24/24. The table below is 1.1.3, which fixes the defects listed in ROADMAP: 434 Vitest tests, 43 Rust tests, and all four packaged checks re-run against an installed build.
 
-> That table is a historical snapshot and its counts are 1.1.3's. The `check:ui` row has been updated to 39/39 because assertions were added to it since; the Vitest count is deliberately left at the figure that build actually ran. Current totals are 545 Vitest and 44 Rust — see the note under the table.
+> That table is a historical snapshot of the 1.1.3 build (the `check:ui` row was later updated to 39/39 when assertions were added). Current totals live at the top of [`ROADMAP.md`](ROADMAP.md) and are deliberately not repeated here.
 
 | Check | Command | Result |
 |---|---|---|
@@ -520,9 +520,7 @@ The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:u
 
 The boot check is what confirms the CSP, the bundled scripts, the platform layer and the Rust command round-trip actually work in WebView2; the exported artifact is confirmed separately by `tests/unit/export-fixture.test.ts`. The rest of the native surface (the picker, drag-and-drop, printing) is covered by the manual checklist above.
 
-**Current totals on `master` (2026-12-06):** 545 Vitest tests, 44 Rust tests,
-`check:ui` 49/49, `check:e2e` 20/20, `check:security` 13/13, `check:app` 11/11,
-`check:linux` 12/12 against the installed `.deb`.
+**Current verification totals are the figures at the top of [`ROADMAP.md`](ROADMAP.md).**
 
 The README describes the current application state; `ROADMAP.md` lists the
 remaining work, deliberate limitations and unverified areas.
@@ -535,7 +533,7 @@ remaining work, deliberate limitations and unverified areas.
 - Editing a remote document and saving writes a local copy through Save As; the remote URL is never written back.
 - Session restore reads file contents lazily: only the active tab is loaded at start, others load when selected. A moved or deleted file is marked missing rather than recreated.
 - The 200 KB performance target is missed (~549 ms of pipeline time, see above). The 5 MB case is not interactive by design; the preview is opt-in.
-- `npm audit` is clean (0 vulnerabilities, rechecked 2026-11-22 across 681 dependencies): an `overrides` entry pins the nested `katex` that `remark-math` pulls in to the app's own patched version, which removed the duplicate advisory. Recheck after dependency updates.
+- `npm audit` is clean (0 vulnerabilities, rechecked 2026-12-25 across 681 packages): an `overrides` entry pins the nested `katex` that `remark-math` pulls in to the app's own patched version, which removed the duplicate advisory. Recheck after dependency updates.
 - External changes are detected when the window regains focus, not by a live filesystem watcher, so a change made while the window stays focused is noticed only after switching away and back.
 - Replace edits the Markdown source and is disabled in Read Mode; it does not rewrite rendered DOM.
 - Toggle items in the View menu do not show a check mark; the toolbar's pressed state reflects the same setting.
