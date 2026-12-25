@@ -496,7 +496,7 @@ MDEDITOR_EXE="$LOCALAPPDATA/Markdown Editor/mdeditor.exe" npm run check:e2e
 
 Everything below was executed on the reference machine (11th Gen Intel Core i5-11320H, 16 GB RAM, Windows, Node 24.13.0, Rust 1.100.0).
 
-The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:ui` 24/24. The table below is 1.1.3, which fixes the defects listed in ROADMAP: 434 Vitest tests, 43 Rust tests, and all four packaged checks re-run against an installed build.
+The 1.1.1 snapshot (2026-11-22) was 337 Vitest tests, 40 Rust tests and `check:ui` 24/24. The table below is 1.1.3, which fixes the defects listed in ROADMAP: 437 Vitest tests, 43 Rust tests, and all four packaged checks re-run against an installed build.
 
 > That table is a historical snapshot of the 1.1.3 build (the `check:ui` row was later updated to 39/39 when assertions were added). Current totals live at the top of [`ROADMAP.md`](ROADMAP.md) and are deliberately not repeated here.
 

@@ -386,27 +386,27 @@ Checked by reading the tree, not assumed:
    asserts the mapping against each platform's real URL shape rather than a
    user-agent string, and fails against the previous implementation.
 2. **Bundle targets and icons.** *Done.* `bundle.targets` is `["nsis", "msi"]`
-   in the shared config; Linux gets `["deb", "rpm"]` from
+   in the shared config; Linux gets `["deb"]` from
    `src-tauri/tauri.linux.conf.json`, which Tauri merges on Linux only. Keeping
    the two lists apart is what lets the Windows build stay untouched: the CLI
    only offers `msi`/`nsis` there, so a single shared list would have had to
    name targets the Windows build cannot produce. `bundle.icon` already lists the
    PNGs the Linux packages need, and `npm run icon` generates them from
-   `design/icon-master.svg`, so no new artwork was required. AppImage is
-   excluded (§4a.4). Flatpak is delivered by its own manifest, not through
-   Tauri's bundle targets.
+   `design/icon-master.svg`, so no new artwork was required. AppImage and Flatpak
+   are excluded (§4a.4).
 3. **File association.** `bundle.fileAssociations` is platform-neutral and Tauri
-   emits a `.desktop` entry and MIME registration from it for deb/rpm. `.md` is
+   emits a `.desktop` entry and MIME registration from it for the `.deb`. `.md` is
    commonly `text/markdown`; some desktops expect `text/x-markdown`, so the
    declaration may need widening. **Still unverified**: check with `xdg-mime
    query default text/markdown` on an installed package rather than assuming.
-4. **Release workflow.** *Done.* `.github/workflows/release.yml` now has the
-   Windows job plus a two-entry `linux-package` matrix (`.deb` on
-   `ubuntu:22.04`, `.rpm` on `rockylinux:9`), with a separate `publish` job
-   that depends on both so the four artifacts land on one release without
-   racing. The host is pinned to `ubuntu-22.04` rather than `-latest` so the
-   runner image cannot silently raise the glibc floor. `check:ui` still runs on
-   Windows in CI and still needs Edge there; a Linux runner would need Chromium.
+4. **Release workflow.** *Done.* `.github/workflows/release.yml` has a `verify`
+   job that runs the frontend and Rust checks before publishing, the Windows
+   package job, and a `linux-package` job that builds the `.deb` on `ubuntu:22.04`,
+   with a separate `publish` job that depends on all three so the three artifacts
+   land on one release without racing. The host is pinned to `ubuntu-22.04` rather
+   than `-latest` so the runner image cannot silently raise the glibc floor.
+   `check:ui` still runs on Windows in CI and still needs Edge there; a Linux
+   runner would need Chromium.
 5. **Manual checks that only exist for Windows.** *Partly done.*
    `check:app`, `check:e2e` and `check:security` drive `mdeditor.exe` over CDP
    and have no Linux equivalent, and cannot: CDP is Chromium-only and Linux runs
@@ -518,9 +518,7 @@ unverified sandbox, or an EL8 baseline, and neither is justified by demand.
   integration, the launcher, and double-click-to-open through a file manager are
   untested; only the files those features depend on are.
 
-Effort estimate: **the Linux work is done.** The original 2–3 days covered a
-`.rpm` that proved impossible; the `.deb`, its packaging and its checks are
-complete. Nothing remains that has a known shape.Measured under WebKitGTK, from the installed `.deb` (CI run at `dc7b8ba`+):
+Measured under WebKitGTK, from the installed `.deb` (CI run at `dc7b8ba`+):
 
 | Behaviour | Result | Why it mattered |
 |---|---|---|
