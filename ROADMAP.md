@@ -276,7 +276,7 @@ trade-off, so each needs an explicit decision.
 
 | Item | Why it is the current behaviour | What changing it would take |
 |---|---|---|
-| 200 KB document pipeline is ~549 ms median (best 511) against a 300 ms target | This figure and the "not reachable by tuning" conclusion drawn from it were **wrong in their attribution** (corrected 2026-12-06): the `parse` stage timings included `remark-gfm`'s post-parse AST transforms, and a quarter of the whole pipeline was `unist-util-visit`, not micromark. The app now uses its own walker (`src/lib/treeWalk.ts`), which took 200 KB from ~1,300 ms to ~800 ms and 5 MB from 9.0 s to 6.7 s **on a loaded machine**, with byte-identical output. Parsing is still the largest single cost, so whether the 300 ms target is now reachable has **not** been re-established end to end | Re-run `npm run bench` on an idle machine, then measure the spec §14.1 end-to-end figure (open → first painted frame, including React commit) before repeating any claim about the target. If a gap remains, incremental parsing across edits or a second parser is the lever |
+| 200 KB document pipeline is ~400 ms median (best 363) against a 300 ms target | This figure and the "not reachable by tuning" conclusion drawn from it were **wrong in their attribution** (corrected 2026-12-06): the `parse` stage timings included `remark-gfm`'s post-parse AST transforms, and a quarter of the whole pipeline was `unist-util-visit`, not micromark. The app now uses its own walker (`src/lib/treeWalk.ts`), which took 200 KB from ~1,300 ms to ~800 ms and 5 MB from 9.0 s to 6.7 s **on a loaded machine**, with byte-identical output. Re-measured on 2026-12-25 on the reference machine: 200 KB is ~400 ms and 5 MB is 9.1 s pipeline-only (two sessions agreed). Parsing is still the largest single cost, so whether the 300 ms target is reachable end to end has **not** been established | Measure the spec §14.1 end-to-end figure (open → first painted frame, including React commit) before repeating any claim about the target. If a gap remains, incremental parsing across edits or a second parser is the lever |
 | 5 MB pipeline retains ~241 MB of heap | Measured with forced GC: the AST for a 5 MB document is ~141 MB, the rest is the rendered output the caller keeps. Chunking bounds the peak (319 chunks, ~16 KB each) and the AST is released between renders. **Investigated 2026-11-29: not a leak.** The earlier ~1.1 GB reading was a benchmark artefact — `heapUsed` sampled after three runs without collecting garbage, so it counted two discarded pipelines as retained | Nothing to fix. If the figure ever needs to fall, the lever is streaming the rendered output rather than holding it, which is a product change, not an optimisation |
 | Lighthouse 97 measures the empty shell | Lighthouse cannot drive the clipboard flow into a populated document, and the desktop build is not served over a URL | A scripted Lighthouse run with a pre-seeded document, or dropping the metric |
 | External changes detected on window focus, not by a filesystem watcher | No extra dependency, no idle CPU or handle per open file. A file deleted while unfocused is noticed on the next focus change, not instantly | `notify` crate in Rust with a debounced event stream and per-document debouncing |
@@ -640,12 +640,13 @@ through `PATH`; and `xdg-mime query filetype` as a MIME oracle when it degrades 
    decision (§4a.4, §4a.5). What is left from that work needs a person at a Linux
    desktop: printing, and a real (non-`xvfb`) session.
 5. Only then consider the performance work in §2, with a measurement plan first.
-   **Partially done 2026-12-06**: the tree walker in §2 landed (`src/lib/treeWalk.ts`),
-   worth 26–41% of the pipeline with byte-identical output (§2's row has the figures).
-   What remains is the *measurement*, not the optimisation: `npm run bench` on an idle
-   machine, and the spec §14.1 end-to-end figure (open → first painted frame, React
-   commit included). Until that is recorded, whether the 300 ms target is met is
-   unknown rather than unmet-in-principle.
+   **Partially done 2026-12-25**: the tree walker in §2 landed (`src/lib/treeWalk.ts`),
+   worth 26–41% of the pipeline with byte-identical output (§2's row has the figures),
+   and `npm run bench` was re-measured on the reference machine (~400 ms median for
+   200 KB, 9.1 s for 5 MB, pipeline-only; two sessions agreed). The spec §14.1
+   end-to-end figure (open → first painted frame, React commit included) has not been
+   recorded, so whether the 300 ms target is met end to end remains unknown rather
+   than unmet-in-principle.
 
 Every item above must leave `npm test`, `npm run test:rust`, `npm run typecheck`,
 `npm run lint` and `npm run build` green, and re-run `check:menu`, `check:ui`,
